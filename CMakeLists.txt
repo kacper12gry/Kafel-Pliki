@@ -45,6 +45,8 @@ qt_add_qml_module(pliki
         qml/StatusBar.qml
         qml/Dialogs.qml
 )
+# tłumaczenia (Kafel-Ui: src/translator.h, scripts/i18n.py)
+qt_add_resources(pliki pliki_i18n PREFIX /i18n/kafel-pliki BASE i18n FILES i18n/en.json i18n/pl.json)
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
 target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
@@ -60,6 +62,8 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-pliki.desktop DESTINATION ${CMAK
 find_package(Qt6 QUIET OPTIONAL_COMPONENTS Test)
 if(TARGET Qt6::Test)
     enable_testing()
+    get_target_property(KAFEL_UI_SOURCES kafeluibase SOURCE_DIR)
+    add_test(NAME i18n COMMAND python3 -B ${KAFEL_UI_SOURCES}/scripts/i18n.py ${CMAKE_CURRENT_SOURCE_DIR})
     foreach(t fileops folder apps ui diskui)
         qt_add_executable(tst_${t} tests/tst_${t}.cpp)
         target_link_libraries(tst_${t} PRIVATE pliki plikiplugin kafeluiplugin Qt6::Test)

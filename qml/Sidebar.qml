@@ -18,7 +18,7 @@ Rectangle {
     }
     function visit(e) { if (e.kind === "volume" && !e.path) Disks.open(e.volume); else win.go(e.path) }
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Style.line }
-    Label { x: Style.s5; y: Style.s4; text: "Pliki"; level: "title"; font.pixelSize: 24; font.weight: Font.Light }
+    Label { x: Style.s5; y: Style.s4; text: qsTr("Pliki"); level: "title"; font.pixelSize: 24; font.weight: Font.Light }
 
     ListView {
         id: list
@@ -51,12 +51,12 @@ Rectangle {
                 onClicked: (m) => {
                     if (m.button === Qt.MiddleButton) { if (row.modelData.path) win.newTab(row.modelData.path, true); return }
                     var p = mapToItem(null, m.x, m.y), d = row.modelData, items = [
-                        { id: "open", label: "Otwórz", icon: "folder", run: () => side.visit(d) },
-                        { id: "tab", label: "Otwórz w nowej karcie", icon: "plus", enabled: d.path !== "", run: () => win.newTab(d.path, false) },
-                        { id: "window", label: "Otwórz w nowym oknie", icon: "external", enabled: d.path !== "", run: () => Apps.newWindow(d.path) }]
-                    if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: "Wysuń", icon: "eject", enabled: !d.busy, run: () => win.eject(d.drive) })
-                    if (d.kind === "bookmark") items.push({ separator: true }, { id: "remove", label: "Usuń z ulubionych", icon: "close", run: () => Places.removeBookmark(d.path) })
-                    if (d.kind === "trash") items.push({ separator: true }, { id: "empty", label: "Opróżnij kosz", icon: "delete", danger: true, run: () => win.emptyTrash() })
+                        { id: "open", label: qsTr("Otwórz"), icon: "folder", run: () => side.visit(d) },
+                        { id: "tab", label: qsTr("Otwórz w nowej karcie"), icon: "plus", enabled: d.path !== "", run: () => win.newTab(d.path, false) },
+                        { id: "window", label: qsTr("Otwórz w nowym oknie"), icon: "external", enabled: d.path !== "", run: () => Apps.newWindow(d.path) }]
+                    if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: qsTr("Wysuń"), icon: "eject", enabled: !d.busy, run: () => win.eject(d.drive) })
+                    if (d.kind === "bookmark") items.push({ separator: true }, { id: "remove", label: qsTr("Usuń z ulubionych"), icon: "close", run: () => Places.removeBookmark(d.path) })
+                    if (d.kind === "trash") items.push({ separator: true }, { id: "empty", label: qsTr("Opróżnij kosz"), icon: "delete", danger: true, run: () => win.emptyTrash() })
                     dialogs.menu(p.x, p.y, items)
                 }
             }

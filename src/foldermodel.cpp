@@ -1,4 +1,5 @@
 #include "foldermodel.h"
+#include "translator.h"
 #include "fileops.h"
 
 #include <QDir>
@@ -54,15 +55,15 @@ Entry entryFor(int fd, const char *raw, const QString &dir, const QMimeDatabase 
     e.time = st.st_mtime;
     if (e.dir) {
         e.mime = QStringLiteral("inode/directory");
-        e.type = QStringLiteral("Katalog");
+        e.type = tl("Katalog");
         e.icon = folderIcons().value(e.path, QStringLiteral("folder"));
     } else {
         // po nazwie, bez czytania treści – szybko także na dysku sieciowym; dokładnie dopiero przy otwieraniu
         const QMimeType t = db.mimeTypeForFile(e.name, QMimeDatabase::MatchExtension);
         const bool program = t.isDefault() && S_ISREG(st.st_mode) && (st.st_mode & 0111);
         e.mime = t.name();
-        e.type = e.broken ? QStringLiteral("Dowiązanie donikąd") : program ? QStringLiteral("Program")
-               : t.isDefault() ? QStringLiteral("Plik") : t.comment();
+        e.type = e.broken ? tl("Dowiązanie donikąd") : program ? tl("Program")
+               : t.isDefault() ? tl("Plik") : t.comment();
         e.icon = program ? QStringLiteral("application-x-executable")
                          : t.iconName() + QLatin1Char(',') + t.genericIconName() + QStringLiteral(",text-x-generic,unknown");
     }
@@ -73,7 +74,7 @@ Entry entryFor(int fd, const char *raw, const QString &dir, const QMimeDatabase 
 
 FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
 {
-    if (QLocale::system().language() == QLocale::C) m_collator.setLocale(QLocale(QLocale::Polish));    // „C” nie umie liczb ani „ż”
+    if (QLocale().language() == QLocale::C) m_collator.setLocale(QLocale(QLocale::Polish));    // „C” nie umie liczb ani „ż”
     m_collator.setNumericMode(true);                    // „plik 2” przed „plik 10”
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
     m_pool.setMaxThreadCount(4);                        // zawieszony dysk sieciowy nie blokuje następnego katalogu
@@ -241,8 +242,8 @@ FolderModel::Scan FolderModel::scan(const QString &path, const QString &search, 
             const int e = errno;
             if (fd >= 0) ::close(fd);
             out.missing = e == ENOENT || e == ENOTDIR;
-            out.error = e == EACCES ? QStringLiteral("Nie masz uprawnień do tego katalogu.")
-                      : out.missing ? QStringLiteral("Tego katalogu już nie ma.") : QString::fromLocal8Bit(std::strerror(e));
+            out.error = e == EACCES ? tl("Nie masz uprawnień do tego katalogu.")
+                      : out.missing ? tl("Tego katalogu już nie ma.") : QString::fromLocal8Bit(std::strerror(e));
             return out;
         }
         while (dirent *e = ::readdir(d)) {

@@ -14,7 +14,7 @@ Column {
         id: info
         visible: false
         width: st.width
-        Button { visible: st.undoable && FileOps.undoText !== ""; text: "Cofnij"; onClicked: { info.visible = false; FileOps.undo() } }
+        Button { visible: st.undoable && FileOps.undoText !== ""; text: qsTr("Cofnij"); onClicked: { info.visible = false; FileOps.undo() } }
         Button { kind: "subtle"; icon: "close"; onClicked: info.visible = false }
     }
     // krótka operacja nie miga paskiem
@@ -41,7 +41,7 @@ Column {
                     NumberAnimation { to: 1; duration: 900 } NumberAnimation { to: 0; duration: 900 } }
             }
         }
-        Button { id: stop; anchors.right: parent.right; anchors.rightMargin: Style.s4; anchors.verticalCenter: parent.verticalCenter; text: "Przerwij"; onClicked: FileOps.cancel() }
+        Button { id: stop; anchors.right: parent.right; anchors.rightMargin: Style.s4; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Przerwij"); onClicked: FileOps.cancel() }
     }
     Rectangle {
         width: st.width; height: 28
@@ -51,16 +51,16 @@ Column {
             x: Style.s4; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - free.width - 3 * Style.s4; wrapMode: Text.NoWrap; elide: Text.ElideRight
             level: "caption"; secondary: true
-            text: win.folder.loading && !win.folder.count ? (win.folder.search !== "" ? "Szukanie…" : "Wczytywanie…")
-                : win.folder.selectedCount ? "Zaznaczono " + win.folder.selectedCount + " z " + win.folder.count + (win.folder.selectedSize > 0 ? " (" + Shell.sizeText(win.folder.selectedSize) + ")" : "")
-                : Shell.countText(win.folder.count, "element", "elementy", "elementów")
-                  + (win.folder.search !== "" && win.folder.count >= 5000 ? " – pokazuję pierwsze 5000" : win.folder.filter === "" && win.folder.hiddenCount ? ", ukryte: " + win.folder.hiddenCount : "")
+            text: win.folder.loading && !win.folder.count ? (win.folder.search !== "" ? qsTr("Szukanie…") : qsTr("Wczytywanie…"))
+                : win.folder.selectedCount ? qsTr("Zaznaczono %1 z %2").arg(win.folder.selectedCount).arg(win.folder.count) + (win.folder.selectedSize > 0 ? " (" + Shell.sizeText(win.folder.selectedSize) + ")" : "")
+                : qsTr("%n element", "", win.folder.count)
+                  + (win.folder.search !== "" && win.folder.count >= 5000 ? qsTr(" – pokazuję pierwsze 5000") : win.folder.filter === "" && win.folder.hiddenCount ? qsTr(", ukryte: %1").arg(win.folder.hiddenCount) : "")
         }
         Label {
             id: free
             anchors.right: parent.right; anchors.rightMargin: Style.s4; anchors.verticalCenter: parent.verticalCenter
             level: "caption"; secondary: true; wrapMode: Text.NoWrap
-            text: win.folder.freeSpace >= 0 ? "Wolne: " + Shell.sizeText(win.folder.freeSpace) : ""
+            text: win.folder.freeSpace >= 0 ? qsTr("Wolne: %1").arg(Shell.sizeText(win.folder.freeSpace)) : ""
         }
     }
 }

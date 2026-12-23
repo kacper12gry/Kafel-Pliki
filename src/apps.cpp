@@ -1,4 +1,5 @@
 #include "apps.h"
+#include "translator.h"
 
 #include <QCollator>
 #include <QCoreApplication>
@@ -70,7 +71,7 @@ void Apps::load()
     m_byMime.clear();
     m_lists.clear();
 
-    const QString loc = QLocale::system().name(), lang = loc.section(QLatin1Char('_'), 0, 0);
+    const QString loc = QLocale().name(), lang = loc.section(QLatin1Char('_'), 0, 0);
     QSet<QString> seen;
     for (const QString &dir : appDirs()) {
         QDirIterator it(dir, { QStringLiteral("*.desktop") }, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
@@ -280,16 +281,16 @@ QString Apps::openWith(const QStringList &paths, const QString &id)
 {
     load();
     const auto it = m_apps.find(id);
-    if (it == m_apps.end()) return QStringLiteral("Tego programu już nie ma.");
+    if (it == m_apps.end()) return tl("Tego programu już nie ma.");
     for (Command c : commands(*it, paths)) {
         if (it->terminal) {
             QStringList t = terminal();
-            if (t.isEmpty()) return QStringLiteral("„%1” potrzebuje terminala, a żadnego nie znalazłem.").arg(it->name);
+            if (t.isEmpty()) return tl("„%1” potrzebuje terminala, a żadnego nie znalazłem.").arg(it->name);
             const QString prog = t.takeFirst();
             t.removeAll(QString());
             c = { prog, t + QStringList { c.program } + c.args };
         }
-        if (!detached(c.program, c.args, it->dir)) return QStringLiteral("Nie udało się uruchomić programu „%1”.").arg(it->name);
+        if (!detached(c.program, c.args, it->dir)) return tl("Nie udało się uruchomić programu „%1”.").arg(it->name);
     }
     return {};
 }
@@ -300,7 +301,7 @@ QStringList Apps::open(const QStringList &paths)
     QHash<QString, QStringList> by;
     for (const QString &p : paths) {
         const QString id = defaultId(mimeOf(p));
-        if (id.isEmpty()) { errors << QStringLiteral("%1: żaden program nie otwiera takich plików").arg(QFileInfo(p).fileName()); continue; }
+        if (id.isEmpty()) { errors << tl("%1: żaden program nie otwiera takich plików").arg(QFileInfo(p).fileName()); continue; }
         if (!by.contains(id)) order << id;
         by[id] << p;
     }
@@ -312,12 +313,12 @@ QStringList Apps::open(const QStringList &paths)
 QString Apps::openTerminal(const QString &dir)
 {
     const QStringList t = terminal();
-    if (t.isEmpty()) return QStringLiteral("Nie znalazłem żadnego terminala.");
+    if (t.isEmpty()) return tl("Nie znalazłem żadnego terminala.");
     QStringList args;                                           // te dwa mają jeden wspólny proces – katalog trzeba podać
     if (t.at(0) == QLatin1String("konsole")) args << QStringLiteral("--workdir") << dir;
     else if (t.at(0) == QLatin1String("gnome-terminal") || t.at(0) == QLatin1String("ptyxis"))
         args << QStringLiteral("--working-directory=") + dir;
-    return detached(t.at(0), args, dir) ? QString() : QStringLiteral("Nie udało się uruchomić terminala.");
+    return detached(t.at(0), args, dir) ? QString() : tl("Nie udało się uruchomić terminala.");
 }
 
 void Apps::newWindow(const QString &dir) { detached(QCoreApplication::applicationFilePath(), { dir }, {}); }

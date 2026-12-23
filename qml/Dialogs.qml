@@ -17,17 +17,17 @@ Item {
     function close() { modal.active = false; Shell.stopMeasuring(); if (!open) closed() }
     function ask(s) { show(confirm, s) }        // { title, text, accept, danger, action }
     function errors(title, list) {
-        ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n…i jeszcze " + (list.length - 8) : ""), accept: "Zamknij", only: true, action: () => {} })
+        ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n" + qsTr("…i jeszcze %1").arg(list.length - 8) : ""), accept: qsTr("Zamknij"), only: true, action: () => {} })
     }
-    function rename(path, name, dir) { show(naming, { title: "Zmień nazwę", name: name, dir: dir, accept: "Zmień", action: (n) => { var e = FileOps.rename(path, n); if (!e) win.folder.selectLater([win.parentOf(path).replace(/\/$/, "") + "/" + n]); return e } }) }
+    function rename(path, name, dir) { show(naming, { title: qsTr("Zmień nazwę"), name: name, dir: dir, accept: qsTr("Zmień"), action: (n) => { var e = FileOps.rename(path, n); if (!e) win.folder.selectLater([win.parentOf(path).replace(/\/$/, "") + "/" + n]); return e } }) }
     function create(folder) {
         var where = win.folder.path
-        show(naming, { title: folder ? "Nowy katalog" : "Nowy plik", name: folder ? "Nowy katalog" : "Nowy plik.txt", dir: folder, accept: "Utwórz",
+        show(naming, { title: folder ? qsTr("Nowy katalog") : qsTr("Nowy plik"), name: folder ? qsTr("Nowy katalog") : qsTr("Nowy plik.txt"), dir: folder, accept: qsTr("Utwórz"),
                        action: (n) => { var e = folder ? FileOps.makeFolder(where, n) : FileOps.makeFile(where, n); if (!e) win.folder.selectLater([where.replace(/\/$/, "") + "/" + n]); return e } })
     }
     function compress(paths) {
-        var where = win.folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : win.folder.path.split("/").pop() || "Archiwum"
-        show(naming, { title: "Spakuj", name: FileOps.freeArchive(where, base), dir: false, accept: "Spakuj", hint: "Format wynika z końcówki: .zip, .tar.gz, .tar.xz, .tar.zst.",
+        var where = win.folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : win.folder.path.split("/").pop() || qsTr("Archiwum")
+        show(naming, { title: qsTr("Spakuj"), name: FileOps.freeArchive(where, base), dir: false, accept: qsTr("Spakuj"), hint: qsTr("Format wynika z końcówki: .zip, .tar.gz, .tar.xz, .tar.zst."),
                        action: (n) => { var e = FileOps.archiveError(n); if (!e) FileOps.compress(paths, where + "/" + n); return e } })
     }
     function unlock(volume, label) { show(password, { volume: volume, label: label }) }
@@ -66,7 +66,7 @@ Item {
             focus: true
             width: Math.min(460, d.width - 2 * Style.s4)
             title: d.spec.title; text: d.spec.text || ""; danger: !!d.spec.danger
-            buttons: (d.spec.only ? [] : [{ id: "no", label: "Anuluj" }]).concat([{ id: "yes", label: d.spec.accept, kind: d.spec.danger ? "danger" : "accent" }])
+            buttons: (d.spec.only ? [] : [{ id: "no", label: qsTr("Anuluj") }]).concat([{ id: "yes", label: d.spec.accept, kind: d.spec.danger ? "danger" : "accent" }])
             function accept() { var a = d.spec.action; d.close(); a() }
             onClicked: (id) => { if (id === "yes") accept(); else d.close() }
             onRejected: d.close()
@@ -82,7 +82,7 @@ Item {
             property string problem: ""
             width: Math.min(460, d.width - 2 * Style.s4)
             title: d.spec.title
-            buttons: [{ id: "no", label: "Anuluj" }, { id: "yes", label: d.spec.accept, kind: "accent" }]
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: d.spec.accept, kind: "accent" }]
             function accept() { problem = d.spec.action(field.text); if (problem === "") d.close() }
             onClicked: (id) => { if (id === "yes") accept(); else d.close() }
             onRejected: d.close()
@@ -109,8 +109,8 @@ Item {
             property string problem: ""
             property bool waiting: false
             width: Math.min(460, d.width - 2 * Style.s4)
-            title: "Zaszyfrowany nośnik"; text: "Podaj hasło do „" + d.spec.label + "”."
-            buttons: [{ id: "no", label: "Anuluj" }, { id: "yes", label: "Odblokuj", kind: "accent", enabled: !waiting }]
+            title: qsTr("Zaszyfrowany nośnik"); text: qsTr("Podaj hasło do „%1”.").arg(d.spec.label)
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: qsTr("Odblokuj"), kind: "accent", enabled: !waiting }]
             function accept() { if (waiting || secret.text === "") return; waiting = true; problem = ""; Disks.unlock(d.spec.volume, secret.text) }
             function failed(message) { waiting = false; problem = message; secret.input.selectAll() }
             onClicked: (id) => { if (id === "yes") accept(); else d.close() }
@@ -125,24 +125,24 @@ Item {
             id: ch
             focus: true
             width: Math.min(460, d.width - 2 * Style.s4)
-            title: "Otwórz za pomocą"
+            title: qsTr("Otwórz za pomocą")
             property var suited: Apps.appsFor(d.spec.mime)
             property bool all: suited.length === 0
             property string query: ""
             property string chosen: suited.length ? suited[0].id : ""
             readonly property var list: (all ? Apps.allApps() : suited).filter(a => a.name.toLowerCase().indexOf(query.toLowerCase()) >= 0)
-            buttons: [{ id: "no", label: "Anuluj" }, { id: "yes", label: "Otwórz", kind: "accent", enabled: chosen !== "" }]
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: qsTr("Otwórz"), kind: "accent", enabled: chosen !== "" }]
             function accept() {
                 if (chosen === "") return
                 var id = chosen, spec = d.spec, keep = always.checked
                 d.close()
-                if (keep && !Apps.setDefault(spec.mime, id)) win.notify("error", "Nie udało się zapisać domyślnego programu.")
+                if (keep && !Apps.setDefault(spec.mime, id)) win.notify("error", qsTr("Nie udało się zapisać domyślnego programu."))
                 var e = Apps.openWith(spec.paths, id)
                 if (e) win.notify("error", e)
             }
             onClicked: (id) => { if (id === "yes") accept(); else d.close() }
             onRejected: d.close()
-            TextField { width: parent.width; visible: ch.all; placeholder: "Szukaj programu"; onTextChanged: ch.query = text; onAccepted: { if (ch.list.length) ch.chosen = ch.list[0].id; ch.accept() } }
+            TextField { width: parent.width; visible: ch.all; placeholder: qsTr("Szukaj programu"); onTextChanged: ch.query = text; onAccepted: { if (ch.list.length) ch.chosen = ch.list[0].id; ch.accept() } }
             Rectangle {
                 width: parent.width; height: Math.max(80, Math.min(260, d.height - 330))
                 color: Style.surface; border.width: 1; border.color: Style.line
@@ -163,10 +163,10 @@ Item {
                     ScrollBar { flickable: apps; parent: apps.parent }
                 }
             }
-            Button { visible: !ch.all; kind: "subtle"; text: "Pokaż wszystkie programy"; onClicked: ch.all = true }
+            Button { visible: !ch.all; kind: "subtle"; text: qsTr("Pokaż wszystkie programy"); onClicked: ch.all = true }
             Item {
                 width: parent.width; height: Style.controlHeight
-                Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - always.width - Style.s3; text: "Zawsze otwieraj w nim pliki tego typu" }
+                Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - always.width - Style.s3; text: qsTr("Zawsze otwieraj w nim pliki tego typu") }
                 Switch { id: always; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: false; onToggled: checked = !checked }
             }
         }
@@ -177,17 +177,17 @@ Item {
             focus: true
             width: Math.min(500, d.width - 2 * Style.s4)
             readonly property bool one: d.spec.paths.length === 1
-            title: one ? d.spec.info.name || "/" : Shell.countText(d.spec.paths.length, "element", "elementy", "elementów")
-            buttons: [{ id: "no", label: "Zamknij", kind: "accent" }]
+            title: one ? d.spec.info.name || "/" : qsTr("%n element", "", d.spec.paths.length)
+            buttons: [{ id: "no", label: qsTr("Zamknij"), kind: "accent" }]
             onClicked: d.close()
             onRejected: d.close()
             Keys.onReturnPressed: d.close()
             Repeater {
                 model: {
-                    var i = d.spec.info, r = [["Rozmiar", Shell.measured]]
-                    if (one) r = [["Typ", i.type + (i.isDir ? "" : " (" + i.mime + ")")]].concat(r, [["Położenie", i.dir]], i.target ? [["Wskazuje na", i.target]] : [],
-                                  [["Zmieniony", Shell.timeText(i.modified)]], i.mine ? [] : [["Właściciel", i.owner], ["Uprawnienia", i.rights]])
-                    else r.push(["Położenie", win.folder.path])
+                    var i = d.spec.info, r = [[qsTr("Rozmiar"), Shell.measured]]
+                    if (one) r = [[qsTr("Typ"), i.type + (i.isDir ? "" : " (" + i.mime + ")")]].concat(r, [[qsTr("Położenie"), i.dir]], i.target ? [[qsTr("Wskazuje na"), i.target]] : [],
+                                  [[qsTr("Zmieniony"), Shell.timeText(i.modified)]], i.mine ? [] : [[qsTr("Właściciel"), i.owner], [qsTr("Uprawnienia"), i.rights]])
+                    else r.push([qsTr("Położenie"), win.folder.path])
                     return r
                 }
                 Item {
@@ -202,7 +202,7 @@ Item {
             function change(e) { if (e) win.notify("error", e); d.spec = Object.assign({}, d.spec, { info: Shell.details(d.spec.paths[0]) }) }
             id: pd
             Repeater {
-                model: pd.one && d.spec.info.mine ? ["Właściciel", "Grupa", "Inni"] : []
+                model: pd.one && d.spec.info.mine ? [qsTr("Właściciel"), qsTr("Grupa"), qsTr("Inni")] : []
                 Item {
                     id: ac
                     required property string modelData
@@ -215,7 +215,7 @@ Item {
                     Segmented {
                         id: seg
                         x: 118
-                        model: [{ id: 0, label: "Nic" }, { id: 1, label: "Odczyt" }, { id: 2, label: "Zapis" }]
+                        model: [{ id: 0, label: qsTr("Nic") }, { id: 1, label: qsTr("Odczyt") }, { id: 2, label: qsTr("Zapis") }]
                         current: ac.bits & 2 ? 2 : ac.bits & 4 ? 1 : 0
                         onSelected: (level) => pd.change(Shell.setAccess(d.spec.paths[0], ac.index, level))
                     }
@@ -224,7 +224,7 @@ Item {
             Item {
                 visible: pd.one && !!d.spec.info.mine && !d.spec.info.isDir
                 width: parent.width; height: Style.controlHeight
-                Label { anchors.verticalCenter: parent.verticalCenter; text: "Można uruchamiać jako program" }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Można uruchamiać jako program") }
                 Switch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: !!(d.spec.info.mode & 64)
                          onToggled: pd.change(Shell.setExecutable(d.spec.paths[0], !checked)) }
             }
@@ -238,19 +238,19 @@ Item {
         anchors.centerIn: parent
         width: Math.min(520, d.width - 2 * Style.s4)
         readonly property var i: d.clashInfo
-        title: i.bothFolders ? "Katalog o tej nazwie już istnieje" : "Taka nazwa już istnieje"
-        text: "„" + (i.name || "") + "” jest już w „" + (i.dir || "") + "”."
-              + (i.bothFolders ? " Połączenie doda do niego brakujące pliki; o zajęte nazwy zapytam osobno." : "")
-        buttons: (i.canReplace ? [{ id: FileOps.Replace, label: i.bothFolders ? "Połącz" : "Zastąp", kind: i.bothFolders ? "accent" : "danger" }] : [])
-                 .concat([{ id: FileOps.KeepBoth, label: "Zachowaj oba" }, { id: FileOps.Skip, label: "Pomiń" }, { id: FileOps.Cancel, label: "Przerwij", kind: "subtle" }])
+        title: i.bothFolders ? qsTr("Katalog o tej nazwie już istnieje") : qsTr("Taka nazwa już istnieje")
+        text: qsTr("„%1” jest już w „%2”.").replace("%2", () => i.dir || "").replace("%1", () => i.name || "")
+              + (i.bothFolders ? " " + qsTr("Połączenie doda do niego brakujące pliki; o zajęte nazwy zapytam osobno.") : "")
+        buttons: (i.canReplace ? [{ id: FileOps.Replace, label: i.bothFolders ? qsTr("Połącz") : qsTr("Zastąp"), kind: i.bothFolders ? "accent" : "danger" }] : [])
+                 .concat([{ id: FileOps.KeepBoth, label: qsTr("Zachowaj oba") }, { id: FileOps.Skip, label: qsTr("Pomiń") }, { id: FileOps.Cancel, label: qsTr("Przerwij"), kind: "subtle" }])
         onClicked: (id) => d.answer(id)
         onRejected: d.answer(FileOps.Cancel)
         Label { visible: !clash.i.bothFolders; width: parent.width; secondary: true
-                text: visible && clash.i.name ? "Nowy: " + Shell.sizeText(clash.i.sourceSize) + ", " + Shell.timeText(clash.i.sourceTime)
-                      + "\nObecny: " + Shell.sizeText(clash.i.targetSize) + ", " + Shell.timeText(clash.i.targetTime) : "" }
+                text: visible && clash.i.name ? qsTr("Nowy: ") + Shell.sizeText(clash.i.sourceSize) + ", " + Shell.timeText(clash.i.sourceTime)
+                      + "\n" + qsTr("Obecny: ") + Shell.sizeText(clash.i.targetSize) + ", " + Shell.timeText(clash.i.targetTime) : "" }
         Item {
             width: parent.width; height: Style.controlHeight
-            Label { anchors.verticalCenter: parent.verticalCenter; text: clash.i.bothFolders ? "Tak samo z kolejnymi katalogami" : "Tak samo z kolejnymi plikami" }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: clash.i.bothFolders ? qsTr("Tak samo z kolejnymi katalogami") : qsTr("Tak samo z kolejnymi plikami") }
             Switch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: d.forAll; onToggled: d.forAll = !d.forAll }
         }
     }

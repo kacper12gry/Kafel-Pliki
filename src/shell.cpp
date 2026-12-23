@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "translator.h"
 
 #include <QClipboard>
 #include <QDateTime>
@@ -96,15 +97,9 @@ QString Shell::timeText(const QDateTime &t)
     const QLocale l;
     const qint64 days = t.date().daysTo(QDate::currentDate());
     const QString hour = l.toString(t.time(), QLocale::ShortFormat);
-    if (days == 0) return QStringLiteral("Dzisiaj, ") + hour;
-    if (days == 1) return QStringLiteral("Wczoraj, ") + hour;
+    if (days == 0) return tl("Dzisiaj, ") + hour;
+    if (days == 1) return tl("Wczoraj, ") + hour;
     return l.toString(t.date(), QStringLiteral("d MMM yyyy")) + QStringLiteral(", ") + hour;
-}
-
-QString Shell::countText(int n, const QString &one, const QString &few, const QString &many)
-{
-    const int t = n % 10, h = n % 100;
-    return QString::number(n) + QLatin1Char(' ') + (n == 1 ? one : t >= 2 && t <= 4 && (h < 12 || h > 14) ? few : many);
 }
 
 QVariantMap Shell::details(const QString &path)
@@ -116,7 +111,7 @@ QVariantMap Shell::details(const QString &path)
     QString rights;
     for (int k = 8; k >= 0; --k) rights += st.st_mode & (1u << k) ? QLatin1Char("xwr"[k % 3]) : QLatin1Char('-');
     return { { QStringLiteral("name"), i.fileName() }, { QStringLiteral("dir"), i.path() }, { QStringLiteral("isDir"), i.isDir() },
-             { QStringLiteral("mime"), t.name() }, { QStringLiteral("type"), i.isDir() ? QStringLiteral("Katalog") : t.comment() },
+             { QStringLiteral("mime"), t.name() }, { QStringLiteral("type"), i.isDir() ? tl("Katalog") : t.comment() },
              { QStringLiteral("target"), i.isSymLink() ? i.readSymLink() : QString() }, { QStringLiteral("modified"), i.lastModified() },
              { QStringLiteral("owner"), i.owner() + QStringLiteral(" / ") + i.group() }, { QStringLiteral("rights"), rights },
              { QStringLiteral("mode"), int(st.st_mode & 0777) }, { QStringLiteral("mine"), st.st_uid == ::geteuid() && !i.isSymLink() } };
@@ -127,7 +122,7 @@ static QString changeMode(const QString &path, mode_t clear, mode_t set)
     const QByteArray p = QFile::encodeName(path);
     struct stat st {};
     if (::lstat(p.constData(), &st) != 0) return QString::fromLocal8Bit(std::strerror(errno));
-    if (S_ISLNK(st.st_mode)) return QStringLiteral("To dowiązanie.");
+    if (S_ISLNK(st.st_mode)) return tl("To dowiązanie.");
     return ::chmod(p.constData(), (st.st_mode & 07777 & ~clear) | set) == 0 ? QString() : QString::fromLocal8Bit(std::strerror(errno));
 }
 
@@ -173,8 +168,8 @@ void Shell::measure(const QStringList &paths)
             }
         }
         QString text = sizeText(size);
-        if (files + dirs > 1 || dirs) text += QStringLiteral(" (") + countText(files, QStringLiteral("plik"), QStringLiteral("pliki"), QStringLiteral("plików"))
-            + (dirs ? QStringLiteral(", ") + countText(dirs, QStringLiteral("katalog"), QStringLiteral("katalogi"), QStringLiteral("katalogów")) : QString()) + QLatin1Char(')');
+        if (files + dirs > 1 || dirs) text += QStringLiteral(" (") + tl("%n plik", files)
+            + (dirs ? QStringLiteral(", ") + tl("%n katalog", dirs) : QString()) + QLatin1Char(')');
         QMetaObject::invokeMethod(this, [this, text, stop] { if (*stop) return; m_measured = text; emit measuredChanged(); }, Qt::QueuedConnection);
     });
 }

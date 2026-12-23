@@ -1,4 +1,5 @@
 #include "app.h"
+#include "translator.h"
 #include "thumbs.h"
 #include "iconprovider.h"       // Kafel-Ui
 #include "icontheme.h"
@@ -11,9 +12,10 @@ Q_IMPORT_QML_PLUGIN(KafelPlikiPlugin)
 
 void App::setup()
 {
+    Translator::install(qApp);
     QGuiApplication::setOrganizationName(QStringLiteral("kafel"));          // ~/.config/kafel/kafel-pliki.conf
     QGuiApplication::setApplicationName(QStringLiteral("kafel-pliki"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Pliki"));
+    QGuiApplication::setApplicationDisplayName(tl("Pliki"));
     QGuiApplication::setDesktopFileName(QStringLiteral("kafel-pliki"));
     IconTheme::setupPaths();
 }

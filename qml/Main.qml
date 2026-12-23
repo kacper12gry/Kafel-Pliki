@@ -21,7 +21,7 @@ Window {
         iconSize = iconSizes[Math.max(0, Math.min(iconSizes.length - 1, iconSizes.indexOf(iconSize) + step))]
         Shell.setPref("iconSize", iconSize)
     }
-    function titleOf(p) { return p === Places.trash ? "Kosz" : p === Places.home ? "Katalog domowy" : p.split("/").pop() || "/" }
+    function titleOf(p) { return p === Places.trash ? qsTr("Kosz") : p === Places.home ? qsTr("Katalog domowy") : p.split("/").pop() || "/" }
 
     // ---------- panele ----------
     property var pane: first                        // aktywny
@@ -79,10 +79,10 @@ Window {
         var files = [], dirs = []
         for (var p of win.folder.selected) (win.folder.get(win.folder.indexOf(p)).isDir ? dirs : files).push(p)
         if (dirs.length === 1 && !files.length) { go(dirs[0]); return }
-        if (win.folder.trash && files.length) { notify("warning", "Plik jest w koszu. Najpierw go przywróć."); return }
+        if (win.folder.trash && files.length) { notify("warning", qsTr("Plik jest w koszu. Najpierw go przywróć.")); return }
         if (files.length + dirs.length > 10) {
-            dialogs.ask({ title: "Otworzyć naraz " + Shell.countText(files.length + dirs.length, "element", "elementy", "elementów") + "?",
-                          accept: "Otwórz", action: () => win.openMany(files, dirs) })
+            dialogs.ask({ title: qsTr("Otworzyć naraz %n element?", "", files.length + dirs.length),
+                          accept: qsTr("Otwórz"), action: () => win.openMany(files, dirs) })
         } else openMany(files, dirs)
     }
     function openMany(files, dirs) {
@@ -91,7 +91,7 @@ Window {
         var err = Apps.open(files)
         if (!err.length) return
         if (files.length === 1 && !Apps.defaultFor(Apps.mimeOf(files[0])).id) dialogs.openWith(files)
-        else dialogs.errors("Nie wszystko się otworzyło", err)
+        else dialogs.errors(qsTr("Nie wszystko się otworzyło"), err)
     }
     function copySelected(cut) { if (!cut || win.folder.writable) Shell.setClipboard(win.folder.selected, cut) }
     function paste(dir) {
@@ -106,13 +106,13 @@ Window {
     function deleteSelected() {
         var sel = win.folder.selected
         if (!sel.length) return
-        dialogs.ask({ title: "Usunąć na zawsze?", danger: true, accept: "Usuń na zawsze",
-                      text: (sel.length === 1 ? "„" + win.folder.get(win.folder.indexOf(sel[0])).name + "”" : Shell.countText(sel.length, "element", "elementy", "elementów"))
-                            + " – tego nie da się cofnąć.",
+        dialogs.ask({ title: qsTr("Usunąć na zawsze?"), danger: true, accept: qsTr("Usuń na zawsze"),
+                      text: sel.length === 1 ? qsTr("„%1” – tego nie da się cofnąć.").arg(win.folder.get(win.folder.indexOf(sel[0])).name)
+                                          : qsTr("%n element – tego nie da się cofnąć.", "", sel.length),
                       action: () => FileOps.remove(sel) })
     }
     function emptyTrash() {
-        dialogs.ask({ title: "Opróżnić kosz?", danger: true, accept: "Opróżnij", text: "Wszystko, co jest w koszu, także na podłączonych dyskach, zostanie usunięte na zawsze.",
+        dialogs.ask({ title: qsTr("Opróżnić kosz?"), danger: true, accept: qsTr("Opróżnij"), text: qsTr("Wszystko, co jest w koszu, także na podłączonych dyskach, zostanie usunięte na zawsze."),
                       action: () => FileOps.emptyTrash() })
     }
     function notify(kind, text, undo) { status.notify(kind, text, !!undo) }
@@ -138,8 +138,8 @@ Window {
     onClosing: (e) => {
         if (!FileOps.busy) return
         e.accepted = false
-        dialogs.ask({ title: "Przerwać i zamknąć?", danger: true, accept: "Przerwij",
-                      text: FileOps.title + " jeszcze trwa. To, co już gotowe, zostanie; źródła niedokończonych plików się nie zmienią.",
+        dialogs.ask({ title: qsTr("Przerwać i zamknąć?"), danger: true, accept: qsTr("Przerwij"),
+                      text: qsTr("%1 jeszcze trwa. To, co już gotowe, zostanie; źródła niedokończonych plików się nie zmienią.").arg(FileOps.title),
                       action: () => { FileOps.cancel(); win.quitWhenDone = true; win.maybeQuit() } })
     }
     property bool quitWhenDone: false
@@ -151,12 +151,12 @@ Window {
             win.maybeQuit()
             if (kind === 6) status.dismiss()
             for (var p of [first, second]) { var now = p.folder.path; if (now !== "" && results.some(r => win.parentOf(r) === now)) p.folder.selectLater(results) }
-            if (errors.length) dialogs.errors("Nie wszystko się udało", errors)
-            else if (kind === 2) win.notify("info", "Przeniesiono do kosza.", true)
-            else if (kind === 1 && results.length) win.notify("info", "Przeniesiono " + Shell.countText(results.length, "element", "elementy", "elementów") + ".", true)
-            else if (kind === FileOps.Extract && results.length) win.notify("success", "Wypakowano: " + results.map(r => r.split("/").pop()).join(", "))
-            else if (kind === FileOps.Compress && results.length) win.notify("success", "Utworzono „" + results[0].split("/").pop() + "”.")
-            else if (kind === 5 && results.length) win.notify("success", "Przywrócono z kosza.")
+            if (errors.length) dialogs.errors(qsTr("Nie wszystko się udało"), errors)
+            else if (kind === 2) win.notify("info", qsTr("Przeniesiono do kosza."), true)
+            else if (kind === 1 && results.length) win.notify("info", qsTr("Przeniesiono %n element.", "", results.length), true)
+            else if (kind === FileOps.Extract && results.length) win.notify("success", qsTr("Wypakowano: %1").arg(results.map(r => r.split("/").pop()).join(", ")))
+            else if (kind === FileOps.Compress && results.length) win.notify("success", qsTr("Utworzono „%1”.").arg(results[0].split("/").pop()))
+            else if (kind === 5 && results.length) win.notify("success", qsTr("Przywrócono z kosza."))
         }
         function onConflict(info) { dialogs.conflict(info) }
     }
@@ -168,13 +168,13 @@ Window {
         function onPasswordNeeded(volume, label) { dialogs.unlock(volume, label) }
         function onUnlocked() { dialogs.close() }
         function onUnlockFailed(volume, message) { dialogs.unlockFailed(message) }
-        function onWriting(drive, name) { win.notify("info", "Kończę zapis na „" + name + "”. Nie odłączaj go jeszcze.") }
-        function onEjected(name) { win.notify("success", "Można odłączyć „" + name + "”.") }
-        function onFailed(title, message) { dialogs.ask({ title: title, text: message, accept: "Zamknij", only: true, action: () => {} }) }
+        function onWriting(drive, name) { win.notify("info", qsTr("Kończę zapis na „%1”. Nie odłączaj go jeszcze.").arg(name)) }
+        function onEjected(name) { win.notify("success", qsTr("Można odłączyć „%1”.").arg(name)) }
+        function onFailed(title, message) { dialogs.ask({ title: title, text: message, accept: qsTr("Zamknij"), only: true, action: () => {} }) }
     }
     function eject(drive) {
         var d = Disks.drive(drive)
-        if (FileOps.busy) { notify("warning", "Trwa operacja na plikach – poczekaj, aż się skończy."); return }
+        if (FileOps.busy) { notify("warning", qsTr("Trwa operacja na plikach – poczekaj, aż się skończy.")); return }
         for (var p of [first, second]) if (d.volumes.some(v => v.path && (p.folder.path + "/").startsWith(v.path + "/"))) p.show(Places.home, "")
         Disks.eject(drive)
     }

@@ -48,45 +48,45 @@ FocusScope {
         var line = () => items.push({ separator: true })
         if (fv.folder.trash) {
             if (n) {
-                if (fv.folder.trashTop) add("Przywróć", "undo", () => FileOps.restore(sel))
-                add("Usuń na zawsze", "delete", () => win.deleteSelected(), { danger: true })
-            } else add("Opróżnij kosz", "delete", () => win.emptyTrash(), { danger: true, enabled: fv.folder.count > 0 })
+                if (fv.folder.trashTop) add(qsTr("Przywróć"), "undo", () => FileOps.restore(sel))
+                add(qsTr("Usuń na zawsze"), "delete", () => win.deleteSelected(), { danger: true })
+            } else add(qsTr("Opróżnij kosz"), "delete", () => win.emptyTrash(), { danger: true, enabled: fv.folder.count > 0 })
         } else if (n) {
             var one = n === 1 ? fv.folder.get(fv.folder.indexOf(sel[0])) : null
             var app = one && !one.isDir ? Apps.defaultFor(Apps.mimeOf(one.path)) : {}
-            if (app.id) add("Otwórz w: " + app.name, "", () => win.openSelected(), { image: "image://icon/" + app.icon })
-            else add("Otwórz", "external", () => win.openSelected())
-            if (one && one.isDir) { add("Otwórz w nowej karcie", "plus", () => win.newTab(one.path, false)); add("Otwórz w nowym oknie", "external", () => Apps.newWindow(one.path)) }
-            else add("Otwórz za pomocą…", "defaults", () => dialogs.openWith(sel))
-            if (fv.folder.search !== "" && one) add("Pokaż w katalogu", "folder", () => win.go(win.parentOf(one.path), one.path))
+            if (app.id) add(qsTr("Otwórz w: %1").arg(app.name), "", () => win.openSelected(), { image: "image://icon/" + app.icon })
+            else add(qsTr("Otwórz"), "external", () => win.openSelected())
+            if (one && one.isDir) { add(qsTr("Otwórz w nowej karcie"), "plus", () => win.newTab(one.path, false)); add(qsTr("Otwórz w nowym oknie"), "external", () => Apps.newWindow(one.path)) }
+            else add(qsTr("Otwórz za pomocą…"), "defaults", () => dialogs.openWith(sel))
+            if (fv.folder.search !== "" && one) add(qsTr("Pokaż w katalogu"), "folder", () => win.go(win.parentOf(one.path), one.path))
             line()
-            add("Wytnij", "cut", () => win.copySelected(true), { enabled: fv.folder.writable })
-            add("Kopiuj", "copy", () => win.copySelected(false))
-            if (one && one.isDir) add("Wklej do środka", "paste", () => win.paste(one.path), { enabled: Shell.canPaste })
+            add(qsTr("Wytnij"), "cut", () => win.copySelected(true), { enabled: fv.folder.writable })
+            add(qsTr("Kopiuj"), "copy", () => win.copySelected(false))
+            if (one && one.isDir) add(qsTr("Wklej do środka"), "paste", () => win.paste(one.path), { enabled: Shell.canPaste })
             if (win.both) {
-                add("Kopiuj do drugiego panelu", "copy", () => win.send(false), { enabled: win.canSend })
-                add("Przenieś do drugiego panelu", "arrow-right", () => win.send(true), { enabled: win.canSend && fv.folder.writable })
+                add(qsTr("Kopiuj do drugiego panelu"), "copy", () => win.send(false), { enabled: win.canSend })
+                add(qsTr("Przenieś do drugiego panelu"), "arrow-right", () => win.send(true), { enabled: win.canSend && fv.folder.writable })
             }
-            add("Kopiuj ścieżkę", "copy", () => Shell.copyText(sel.join("\n")))
+            add(qsTr("Kopiuj ścieżkę"), "copy", () => Shell.copyText(sel.join("\n")))
             line()
-            if (one) add("Zmień nazwę", "edit", () => dialogs.rename(one.path, one.name, one.isDir), { enabled: fv.folder.writable })
+            if (one) add(qsTr("Zmień nazwę"), "edit", () => dialogs.rename(one.path, one.name, one.isDir), { enabled: fv.folder.writable })
             var arch = sel.filter(p => FileOps.isArchive(fv.folder.get(fv.folder.indexOf(p)).mime))
-            if (arch.length === n) add("Wypakuj tutaj", "download", () => FileOps.extract(sel, fv.folder.path), { enabled: win.canCreate })
-            add("Spakuj…", "storage", () => dialogs.compress(sel), { enabled: win.canCreate })
-            if (one && one.isDir) add("Dodaj do ulubionych", "defaults", () => Places.addBookmark(one.path))
-            add("Przenieś do kosza", "trash", () => win.trashSelected(), { enabled: fv.folder.writable })
+            if (arch.length === n) add(qsTr("Wypakuj tutaj"), "download", () => FileOps.extract(sel, fv.folder.path), { enabled: win.canCreate })
+            add(qsTr("Spakuj…"), "storage", () => dialogs.compress(sel), { enabled: win.canCreate })
+            if (one && one.isDir) add(qsTr("Dodaj do ulubionych"), "defaults", () => Places.addBookmark(one.path))
+            add(qsTr("Przenieś do kosza"), "trash", () => win.trashSelected(), { enabled: fv.folder.writable })
             line()
-            add("Właściwości", "info", () => dialogs.properties(sel))
+            add(qsTr("Właściwości"), "info", () => dialogs.properties(sel))
         } else {
-            add("Nowy katalog", "folder-new", () => dialogs.create(true), { enabled: win.canCreate })
-            add("Nowy plik", "document", () => dialogs.create(false), { enabled: win.canCreate })
+            add(qsTr("Nowy katalog"), "folder-new", () => dialogs.create(true), { enabled: win.canCreate })
+            add(qsTr("Nowy plik"), "document", () => dialogs.create(false), { enabled: win.canCreate })
             line()
-            add("Wklej", "paste", () => win.paste(fv.folder.path), { enabled: Shell.canPaste && win.canCreate })
-            add("Zaznacz wszystko", "check", () => fv.folder.selectAll(), { enabled: fv.folder.count > 0 })
+            add(qsTr("Wklej"), "paste", () => win.paste(fv.folder.path), { enabled: Shell.canPaste && win.canCreate })
+            add(qsTr("Zaznacz wszystko"), "check", () => fv.folder.selectAll(), { enabled: fv.folder.count > 0 })
             line()
-            add("Otwórz terminal tutaj", "keyboard", () => { var e = Apps.openTerminal(fv.folder.path); if (e) win.notify("error", e) })
-            add("Dodaj do ulubionych", "defaults", () => Places.addBookmark(fv.folder.path))
-            add("Właściwości", "info", () => dialogs.properties([fv.folder.path]))
+            add(qsTr("Otwórz terminal tutaj"), "keyboard", () => { var e = Apps.openTerminal(fv.folder.path); if (e) win.notify("error", e) })
+            add(qsTr("Dodaj do ulubionych"), "defaults", () => Places.addBookmark(fv.folder.path))
+            add(qsTr("Właściwości"), "info", () => dialogs.properties([fv.folder.path]))
         }
         dialogs.menu(x, y, items)
     }
@@ -159,8 +159,8 @@ FocusScope {
         visible: !fv.grid
         width: parent.width; height: visible ? 30 : 0
         Repeater {
-            model: [{ key: "name", label: "Nazwa", x: Style.s4 + 22 + Style.s3 }, { key: "type", label: fv.folder.trashTop ? "Skąd" : fv.folder.search !== "" ? "Gdzie" : "Typ", x: fv.cols.info },
-                    { key: "time", label: "Zmieniony", x: fv.cols.time }, { key: "size", label: "Rozmiar", x: fv.cols.size }]
+            model: [{ key: "name", label: qsTr("Nazwa"), x: Style.s4 + 22 + Style.s3 }, { key: "type", label: fv.folder.trashTop ? qsTr("Skąd") : fv.folder.search !== "" ? qsTr("Gdzie") : qsTr("Typ"), x: fv.cols.info },
+                    { key: "time", label: qsTr("Zmieniony"), x: fv.cols.time }, { key: "size", label: qsTr("Rozmiar"), x: fv.cols.size }]
             Item {
                 id: h
                 required property var modelData
@@ -344,8 +344,8 @@ FocusScope {
         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 48; stroke: 1; color: Style.faint
                name: fv.folder.error !== "" ? "warning" : fv.folder.search !== "" || fv.folder.filter !== "" ? "search" : fv.folder.trash ? "trash" : "folder" }
         Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; secondary: true; level: "subtitle"
-                text: fv.folder.error !== "" ? fv.folder.error : fv.folder.search !== "" ? "Nic nie znaleziono."
-                    : fv.folder.filter !== "" ? "Tutaj nic takiego nie ma. Enter szuka też w podkatalogach."
-                    : fv.folder.trashTop ? "Kosz jest pusty." : fv.folder.hiddenCount ? "Są tu tylko ukryte pliki." : "Katalog jest pusty." }
+                text: fv.folder.error !== "" ? fv.folder.error : fv.folder.search !== "" ? qsTr("Nic nie znaleziono.")
+                    : fv.folder.filter !== "" ? qsTr("Tutaj nic takiego nie ma. Enter szuka też w podkatalogach.")
+                    : fv.folder.trashTop ? qsTr("Kosz jest pusty.") : fv.folder.hiddenCount ? qsTr("Są tu tylko ukryte pliki.") : qsTr("Katalog jest pusty.") }
     }
 }

@@ -40,7 +40,6 @@ public:
 
     Q_INVOKABLE static QString sizeText(qint64 bytes);
     Q_INVOKABLE static QString timeText(const QDateTime &t);
-    Q_INVOKABLE static QString countText(int n, const QString &one, const QString &few, const QString &many);
     Q_INVOKABLE static QVariantMap details(const QString &path);
     // who: 0 właściciel, 1 grupa, 2 inni; level: 0 nic, 1 odczyt, 2 odczyt i zapis (katalog: razem z wchodzeniem)
     Q_INVOKABLE static QString setAccess(const QString &path, int who, int level);

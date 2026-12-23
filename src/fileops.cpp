@@ -1,4 +1,5 @@
 #include "fileops.h"
+#include "translator.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -81,16 +82,16 @@ public:
         case Move: transferAll(); break;
         case Trash: trashAll(); break;
         case Delete:
-            m_title = QStringLiteral("Usuwanie");
+            m_title = tl("Usuwanie");
             for (const QString &p : m_job.paths) {
                 if (stopped()) break;
-                if (untouchable(p)) { fail(p, QStringLiteral("tego katalogu nie można usunąć")); continue; }
+                if (untouchable(p)) { fail(p, tl("tego katalogu nie można usunąć")); continue; }
                 erase(cleaned(p));
                 if (!exists(cleaned(p))) forgetTrashed(cleaned(p));
             }
             break;
         case EmptyTrash: {
-            m_title = QStringLiteral("Opróżnianie kosza");
+            m_title = tl("Opróżnianie kosza");
             for (const QString &bin : QStringList(trashDir()) + diskTrashDirs()) for (const char *sub : { "/files", "/info" }) {
                 int err = 0;
                 const QString dir = bin + QLatin1String(sub);
@@ -102,16 +103,16 @@ public:
             break;
         }
         case Extract:
-            m_title = QStringLiteral("Wypakowywanie");
+            m_title = tl("Wypakowywanie");
             for (const QString &p : m_job.paths) if (!stopped()) extractOne(cleaned(p));
             break;
         case Compress: compressAll(); break;
         case Restore:
-            m_title = QStringLiteral("Przywracanie z kosza");
+            m_title = tl("Przywracanie z kosza");
             for (const QString &p : m_job.paths) if (!stopped()) restoreOne(p);
             break;
         case Undo:
-            m_title = QStringLiteral("Cofanie");
+            m_title = tl("Cofanie");
             for (auto it = m_job.undo.crbegin(); it != m_job.undo.crend() && !stopped(); ++it) back(*it);
             break;
         }
@@ -148,11 +149,11 @@ private:
     void transferAll()
     {
         const bool move = m_job.kind == Move;
-        m_title = move ? QStringLiteral("Przenoszenie") : QStringLiteral("Kopiowanie");
+        m_title = move ? tl("Przenoszenie") : tl("Kopiowanie");
         tick(QString(), true);
         struct stat to;
         if (::stat(enc(m_job.dir).constData(), &to) != 0 || !S_ISDIR(to.st_mode)) {
-            fail(m_job.dir, QStringLiteral("to nie jest katalog"));
+            fail(m_job.dir, tl("to nie jest katalog"));
             return;
         }
         for (const QString &p : m_job.paths) {      // przeniesienie na tym samym dysku nie kopiuje treści
@@ -165,11 +166,11 @@ private:
             const QString p = cleaned(raw);
             struct stat st;
             if (!stats(p, &st)) { fail(p, why(errno)); continue; }
-            if (move && untouchable(p)) { fail(p, QStringLiteral("tego katalogu nie można przenieść")); continue; }
+            if (move && untouchable(p)) { fail(p, tl("tego katalogu nie można przenieść")); continue; }
             if (S_ISDIR(st.st_mode)) {
                 const QString real = QFileInfo(p).canonicalFilePath();
                 if (realDir == real || realDir.startsWith(real + QLatin1Char('/'))) {
-                    fail(p, QStringLiteral("katalogu nie można umieścić w nim samym"));
+                    fail(p, tl("katalogu nie można umieścić w nim samym"));
                     continue;
                 }
             }
@@ -249,10 +250,10 @@ private:
             if (e == EEXIST && !replace) continue;
             if (e == ECANCELED) return {};
             if (e != 0) {
-                fail(src, e == EOPNOTSUPP ? QStringLiteral("plików specjalnych nie kopiuję") : why(e));
+                fail(src, e == EOPNOTSUPP ? tl("plików specjalnych nie kopiuję") : why(e));
                 return {};
             }
-            if (move && ::unlink(enc(src).constData()) != 0) fail(src, QStringLiteral("skopiowany, ale źródła nie da się usunąć – ") + why(errno));
+            if (move && ::unlink(enc(src).constData()) != 0) fail(src, tl("skopiowany, ale źródła nie da się usunąć – ") + why(errno));
             return target;
         }
     }
@@ -362,7 +363,7 @@ private:
             struct stat parent;
             // punkt montowania (pendrive, udział sieciowy) nie jest katalogiem do skasowania
             if (S_ISDIR(st.st_mode) && ::fstat(fd, &parent) == 0 && parent.st_dev != st.st_dev)
-                fail(path, QStringLiteral("to osobny dysk albo wolumin – nie usuwam"));
+                fail(path, tl("to osobny dysk albo wolumin – nie usuwam"));
             else eraseAt(fd, name, st, path);
         }
         ::close(fd);
@@ -389,7 +390,7 @@ private:
             struct stat c;
             const QString child = join(path, QFile::decodeName(n));
             if (::fstatat(fd, n.constData(), &c, AT_SYMLINK_NOFOLLOW) != 0) { fail(child, why(errno)); ok = false; }
-            else if (c.st_dev != st.st_dev && S_ISDIR(c.st_mode)) { fail(child, QStringLiteral("to osobny dysk albo wolumin – nie usuwam")); ok = false; }
+            else if (c.st_dev != st.st_dev && S_ISDIR(c.st_mode)) { fail(child, tl("to osobny dysk albo wolumin – nie usuwam")); ok = false; }
             else ok = eraseAt(fd, n, c, child) && ok;
         }
         ::closedir(d);
@@ -412,7 +413,7 @@ private:
         env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
         p.setProcessEnvironment(env);
         p.start(program, args);
-        if (!p.waitForStarted()) return QStringLiteral("brak programu „%1”").arg(program);
+        if (!p.waitForStarted()) return tl("brak programu „%1”").arg(program);
         QByteArray err;
         while (!p.waitForFinished(150)) {
             err += p.readAllStandardError();
@@ -422,15 +423,15 @@ private:
             if (stopped()) {
                 p.terminate();
                 if (!p.waitForFinished(1500)) { p.kill(); p.waitForFinished(1500); }
-                return QStringLiteral("przerwano");
+                return tl("przerwano");
             }
         }
         err += p.readAllStandardError();
         if (p.exitStatus() == QProcess::NormalExit && (p.exitCode() == 0 || p.exitCode() == warningCode)) return {};
         const QString e = QString::fromUtf8(err).trimmed();
         if (e.contains(QLatin1String("password"), Qt::CaseInsensitive) || e.contains(QLatin1String("encrypted"), Qt::CaseInsensitive))
-            return QStringLiteral("archiwum jest chronione hasłem");
-        return e.isEmpty() ? QStringLiteral("„%1” zakończył się błędem %2").arg(program).arg(p.exitCode()) : e.section(QLatin1Char('\n'), -1).left(200);
+            return tl("archiwum jest chronione hasłem");
+        return e.isEmpty() ? tl("„%1” zakończył się błędem %2").arg(program).arg(p.exitCode()) : e.section(QLatin1Char('\n'), -1).left(200);
     }
 
     static QString have(const char *program) { return QStandardPaths::findExecutable(QLatin1String(program)); }
@@ -440,7 +441,7 @@ private:
     {
         const char *p = lower.endsWith(QLatin1String("zst")) ? "zstd" : lower.endsWith(QLatin1String("xz")) ? "xz"
                       : lower.endsWith(QLatin1String("bz2")) ? "bzip2" : lower.endsWith(QLatin1String("gz")) ? "gzip" : nullptr;
-        return p && have(p).isEmpty() ? QStringLiteral("brak programu „%1”").arg(QLatin1String(p)) : QString();
+        return p && have(p).isEmpty() ? tl("brak programu „%1”").arg(QLatin1String(p)) : QString();
     }
 
     void extractOne(const QString &archive)
@@ -463,11 +464,11 @@ private:
             e = tool(QStringLiteral("7zz"), { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("--"), archive }, stage);
         else if (QFileInfo(archive).suffix().compare(QLatin1String("zip"), Qt::CaseInsensitive) == 0)
             e = tool(QStringLiteral("unzip"), { QStringLiteral("-q"), QStringLiteral("-o"), archive }, stage, 1);
-        else e = QStringLiteral("do tego archiwum potrzebny jest program 7z");
+        else e = tl("do tego archiwum potrzebny jest program 7z");
 
         int err = 0;
         const QStringList top = namesIn(stage, &err);
-        if (e.isEmpty() && top.isEmpty()) e = QStringLiteral("archiwum jest puste");
+        if (e.isEmpty() && top.isEmpty()) e = tl("archiwum jest puste");
         if (!e.isEmpty()) {
             if (!stopped()) fail(archive, e);
             clean(stage);
@@ -506,7 +507,7 @@ private:
 
     void compressAll()
     {
-        m_title = QStringLiteral("Pakowanie");
+        m_title = tl("Pakowanie");
         const QString target = cleaned(m_job.dir), dir = dirOf(target), name = nameOf(target);
         m_detail = name;
         tick(m_detail, true);
@@ -514,7 +515,7 @@ private:
         QStringList names;
         const QString from = dirOf(cleaned(m_job.paths.first()));
         for (const QString &p : m_job.paths) {
-            if (dirOf(cleaned(p)) != from) { fail(p, QStringLiteral("pakować można pliki z jednego katalogu")); return; }
+            if (dirOf(cleaned(p)) != from) { fail(p, tl("pakować można pliki z jednego katalogu")); return; }
             names << QStringLiteral("./") + nameOf(cleaned(p));             // nazwa od „-” nie stanie się opcją
         }
         const QString lower = name.toLower();
@@ -530,23 +531,23 @@ private:
             return;
         }
         const int k = place(enc(tmp), target, false);
-        if (k) fail(target, k == EEXIST ? QStringLiteral("taka nazwa już tu jest") : why(k));
+        if (k) fail(target, k == EEXIST ? tl("taka nazwa już tu jest") : why(k));
         else results << target;
     }
 
     // ---------- kosz ----------
     void trashAll()
     {
-        m_title = QStringLiteral("Przenoszenie do kosza");
+        m_title = tl("Przenoszenie do kosza");
         tick(QString(), true);
         for (const QString &raw : m_job.paths) {
             if (stopped()) return;
             const QString p = cleaned(raw);
-            if (untouchable(p)) { fail(p, QStringLiteral("tego katalogu nie można wyrzucić")); continue; }
+            if (untouchable(p)) { fail(p, tl("tego katalogu nie można wyrzucić")); continue; }
             QString in;
             // Qt: kosz konta albo kosz danego dysku; bez kosza – błąd, plik zostaje
             if (QFile::moveToTrash(p, &in)) moved << Moved { in, p, true };
-            else fail(p, QStringLiteral("nie udało się przenieść do kosza"));
+            else fail(p, tl("nie udało się przenieść do kosza"));
         }
     }
 
@@ -567,12 +568,12 @@ private:
     {
         const QString info = infoOf(cleaned(trashed));
         QFile f(info);
-        if (info.isEmpty() || !f.open(QIODevice::ReadOnly)) { fail(trashed, QStringLiteral("nie wiadomo, skąd pochodzi")); return; }
+        if (info.isEmpty() || !f.open(QIODevice::ReadOnly)) { fail(trashed, tl("nie wiadomo, skąd pochodzi")); return; }
         QString was;
         for (const QByteArray &l : f.readAll().split('\n'))
             if (l.startsWith("Path=")) { was = QFile::decodeName(QByteArray::fromPercentEncoding(l.mid(5).trimmed())); break; }
         f.close();
-        if (was.isEmpty()) { fail(trashed, QStringLiteral("nie wiadomo, skąd pochodzi")); return; }
+        if (was.isEmpty()) { fail(trashed, tl("nie wiadomo, skąd pochodzi")); return; }
         back({ cleaned(trashed), trashOrigin(dirOf(dirOf(info)), was), true });
     }
 
@@ -585,11 +586,11 @@ private:
             const int before = int(errors.size());
             m_filesAnswer = m_foldersAnswer = Skip;
             const QString r = transfer(m.now, dirOf(m.was), true, true);
-            if (r.isEmpty() && errors.size() == before) fail(m.was, QStringLiteral("na dawnym miejscu jest już coś o tej nazwie"));
+            if (r.isEmpty() && errors.size() == before) fail(m.was, tl("na dawnym miejscu jest już coś o tej nazwie"));
             if (r.isEmpty()) return;
             e = 0;
         }
-        if (e == EEXIST) fail(m.was, QStringLiteral("na dawnym miejscu jest już coś o tej nazwie"));
+        if (e == EEXIST) fail(m.was, tl("na dawnym miejscu jest już coś o tej nazwie"));
         else if (e) fail(m.was, why(e));
         else {
             if (m.trashed) forgetTrashed(m.now);
@@ -686,8 +687,8 @@ void FileOps::done(const Job &job, const QStringList &results, const QStringList
 {
     --m_jobs;
     if (m_jobs == 0) { m_title.clear(); m_detail.clear(); m_progress = -1; }
-    if (job.kind == Trash) pushUndo(QStringLiteral("Cofnij wyrzucenie"), moved);
-    else if (job.kind == Move) pushUndo(QStringLiteral("Cofnij przeniesienie"), moved);
+    if (job.kind == Trash) pushUndo(tl("Cofnij wyrzucenie"), moved);
+    else if (job.kind == Move) pushUndo(tl("Cofnij przeniesienie"), moved);
     emit progressChanged();
     emit finished(job.kind, results, errors);
 }
@@ -761,15 +762,15 @@ QString FileOps::archiveError(const QString &name)
     if (const QString e = nameError(name); !e.isEmpty()) return e;
     for (const char *x : { ".zip", ".tar", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2" })
         if (name.endsWith(QLatin1String(x), Qt::CaseInsensitive) && name.size() > int(std::strlen(x))) return {};
-    return QStringLiteral("Zakończ nazwę na .zip, .tar.gz, .tar.xz albo .tar.zst.");
+    return tl("Zakończ nazwę na .zip, .tar.gz, .tar.xz albo .tar.zst.");
 }
 
 QString FileOps::nameError(const QString &name)
 {
-    if (name.trimmed().isEmpty()) return QStringLiteral("Podaj nazwę.");
-    if (name == QLatin1String(".") || name == QLatin1String("..")) return QStringLiteral("Ta nazwa jest zarezerwowana.");
-    if (name.contains(QLatin1Char('/')) || name.contains(QChar(0))) return QStringLiteral("Nazwa nie może zawierać znaku „/”.");
-    if (enc(name).size() > 255) return QStringLiteral("Nazwa jest za długa.");
+    if (name.trimmed().isEmpty()) return tl("Podaj nazwę.");
+    if (name == QLatin1String(".") || name == QLatin1String("..")) return tl("Ta nazwa jest zarezerwowana.");
+    if (name.contains(QLatin1Char('/')) || name.contains(QChar(0))) return tl("Nazwa nie może zawierać znaku „/”.");
+    if (enc(name).size() > 255) return tl("Nazwa jest za długa.");
     return {};
 }
 
@@ -796,7 +797,7 @@ QString FileOps::rename(const QString &path, const QString &name)
 {
     if (const QString e = nameError(name); !e.isEmpty()) return e;
     const QString from = cleaned(path);
-    if (untouchable(from)) return QStringLiteral("Tego katalogu nie można zmienić.");
+    if (untouchable(from)) return tl("Tego katalogu nie można zmienić.");
     if (nameOf(from) == name) return {};
     const QString to = join(dirOf(from), name);
     int e = renameNew(from, to);
@@ -805,9 +806,9 @@ QString FileOps::rename(const QString &path, const QString &name)
     if (e == EEXIST && nameOf(from).compare(name, Qt::CaseInsensitive) == 0 && stats(from, &a) && stats(to, &b)
         && a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_nlink == 1)
         e = ::rename(enc(from).constData(), enc(to).constData()) == 0 ? 0 : errno;
-    if (e == EEXIST) return QStringLiteral("„%1” już tu jest.").arg(name);
+    if (e == EEXIST) return tl("„%1” już tu jest.").arg(name);
     if (e) return why(e);
-    pushUndo(QStringLiteral("Cofnij zmianę nazwy"), { { to, from, false } });
+    pushUndo(tl("Cofnij zmianę nazwy"), { { to, from, false } });
     return {};
 }
 
@@ -815,14 +816,14 @@ QString FileOps::makeFolder(const QString &dir, const QString &name)
 {
     if (const QString e = nameError(name); !e.isEmpty()) return e;
     if (::mkdir(enc(join(dir, name)).constData(), 0777) == 0) return {};
-    return errno == EEXIST ? QStringLiteral("„%1” już tu jest.").arg(name) : why(errno);
+    return errno == EEXIST ? tl("„%1” już tu jest.").arg(name) : why(errno);
 }
 
 QString FileOps::makeFile(const QString &dir, const QString &name)
 {
     if (const QString e = nameError(name); !e.isEmpty()) return e;
     const int fd = ::open(enc(join(dir, name)).constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd < 0) return errno == EEXIST ? QStringLiteral("„%1” już tu jest.").arg(name) : why(errno);
+    if (fd < 0) return errno == EEXIST ? tl("„%1” już tu jest.").arg(name) : why(errno);
     ::close(fd);
     return {};
 }

@@ -43,7 +43,8 @@ Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych program
 | `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
 | `qml/` | okno; `Pane.qml` – panel z historią i kartami (są dwa, `win.pane` to aktywny), `FileView.qml` – mysz, dotyk i klawiatura |
 
-Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i komunikaty po polsku.
+Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i napisy w kodzie po polsku;
+angielskie tłumaczenie w `i18n/en.json` (zasady: README w Kafel-Ui, braków pilnuje test `i18n`). Język jak w Kaflu: Ustawienia → Język i region.
 
 Nośniki (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla.
 

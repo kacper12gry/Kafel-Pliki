@@ -1,4 +1,5 @@
 #include "places.h"
+#include "translator.h"
 #include "fileops.h"
 
 #include <QDir>
@@ -57,7 +58,7 @@ void Places::rebuild()
         char buf[8192];
         for (ssize_t n; (n = ::read(m_mounts, buf, sizeof buf)) > 0;) info.append(buf, n);
     }
-    QVariantList l { item(home(), QStringLiteral("Katalog domowy"), "home", "folder") };
+    QVariantList l { item(home(), tl("Katalog domowy"), "home", "folder") };
     using P = QStandardPaths;
     for (const auto &[where, icon] : { std::pair { P::DesktopLocation, "display" }, { P::DownloadLocation, "download" }, { P::DocumentsLocation, "document" },
                                        { P::PicturesLocation, "photo" }, { P::MusicLocation, "music" }, { P::MoviesLocation, "film" } })
@@ -65,7 +66,7 @@ void Places::rebuild()
             l << item(d, d.section(QLatin1Char('/'), -1), icon, "folder");
     for (const QString &b : m_settings.value(QStringLiteral("bookmarks")).toStringList())
         l << item(b, b == QLatin1String("/") ? b : b.section(QLatin1Char('/'), -1), "folder", "bookmark");
-    l << item(trash(), QStringLiteral("Kosz"), "trash", "trash") << item(QStringLiteral("/"), QStringLiteral("System plików"), "storage", "disk");
+    l << item(trash(), tl("Kosz"), "trash", "trash") << item(QStringLiteral("/"), tl("System plików"), "storage", "disk");
     l << disks(info);
     if (l == m_items) return;
     m_items = l;
@@ -109,7 +110,7 @@ QVariantList Places::crumbs(const QString &path) const
     QVariantList out { QVariantMap { { QStringLiteral("label"), label }, { QStringLiteral("path"), root } } };
     if (const QString t = FileOps::trashTopOf(path); !t.isEmpty() && t != trash()) {
         root = t;
-        out = { QVariantMap { { QStringLiteral("label"), QStringLiteral("Kosz") }, { QStringLiteral("path"), trash() } } };
+        out = { QVariantMap { { QStringLiteral("label"), tl("Kosz") }, { QStringLiteral("path"), trash() } } };
     }
     QString at = root == QLatin1String("/") ? QString() : root;
     for (const QString &part : path.mid(root.size()).split(QLatin1Char('/'), Qt::SkipEmptyParts)) {

@@ -97,7 +97,7 @@ Item {
         visible: !bar.narrow || bar.searching
         width: !bar.narrow ? 210 : bar.searching ? right.x - nav.x - nav.width - 2 * Style.s2 : 0
         input.onActiveFocusChanged: if (!input.activeFocus && text === "") bar.searching = false
-        placeholder: "Szukaj"
+        placeholder: qsTr("Szukaj")
         onTextChanged: { if (text === "" && !input.activeFocus) bar.searching = false; if (win.folder.search !== "" && text !== win.folder.search) win.folder.startSearch(""); if (win.folder.search === "") win.folder.filter = text }
         onAccepted: { if (text.trim() !== "" && !win.folder.trash) win.folder.startSearch(text); win.view.forceActiveFocus() }
         onKeyPressed: (e) => {
@@ -121,17 +121,17 @@ Item {
                 var sort = (key, label) => ({ id: key, label: label, checked: win.folder.sortKey === key, icon: win.folder.sortKey === key ? (win.folder.descending ? "arrow-down" : "arrow-up") : undefined,
                                               run: () => win.folder.sortBy(key, win.folder.sortKey === key && !win.folder.descending) })
                 dialogs.menu(p.x - 260, p.y, [
-                    { id: "folder", label: "Nowy katalog", icon: "folder-new", enabled: win.canCreate, run: () => dialogs.create(true) },
-                    { id: "tab", label: "Nowa karta", icon: "plus", run: () => win.newTab(win.folder.path, false) },
-                    { id: "window", label: "Nowe okno", icon: "external", run: () => Apps.newWindow(win.folder.path) },
-                    { id: "split", label: "Dwa panele", icon: "view-split", checked: win.split, enabled: win.canSplit, run: () => win.toggleSplit() },
+                    { id: "folder", label: qsTr("Nowy katalog"), icon: "folder-new", enabled: win.canCreate, run: () => dialogs.create(true) },
+                    { id: "tab", label: qsTr("Nowa karta"), icon: "plus", run: () => win.newTab(win.folder.path, false) },
+                    { id: "window", label: qsTr("Nowe okno"), icon: "external", run: () => Apps.newWindow(win.folder.path) },
+                    { id: "split", label: qsTr("Dwa panele"), icon: "view-split", checked: win.split, enabled: win.canSplit, run: () => win.toggleSplit() },
                     { separator: true },
-                    { id: "bigger", label: "Większe ikony", icon: "plus", enabled: win.grid, run: () => win.zoom(1) },
-                    { id: "smaller", label: "Mniejsze ikony", icon: "minus", enabled: win.grid, run: () => win.zoom(-1) },
-                    { separator: true }, { header: true, label: "Sortowanie" },
-                    sort("name", "Nazwa"), sort("time", "Data zmiany"), sort("size", "Rozmiar"), sort("type", "Typ"),
+                    { id: "bigger", label: qsTr("Większe ikony"), icon: "plus", enabled: win.grid, run: () => win.zoom(1) },
+                    { id: "smaller", label: qsTr("Mniejsze ikony"), icon: "minus", enabled: win.grid, run: () => win.zoom(-1) },
+                    { separator: true }, { header: true, label: qsTr("Sortowanie") },
+                    sort("name", qsTr("Nazwa")), sort("time", qsTr("Data zmiany")), sort("size", qsTr("Rozmiar")), sort("type", qsTr("Typ")),
                     { separator: true },
-                    { id: "hidden", label: "Pokaż ukryte pliki", checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }])
+                    { id: "hidden", label: qsTr("Pokaż ukryte pliki"), checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }])
             }
         }
     }

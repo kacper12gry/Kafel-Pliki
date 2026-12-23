@@ -1,0 +1,32 @@
+{
+ "%n element": [
+  "%n element",
+  "%n elementy",
+  "%n elementów"
+ ],
+ "%n element – tego nie da się cofnąć.": [
+  "%n element – tego nie da się cofnąć.",
+  "%n elementy – tego nie da się cofnąć.",
+  "%n elementów – tego nie da się cofnąć."
+ ],
+ "%n katalog": [
+  "%n katalog",
+  "%n katalogi",
+  "%n katalogów"
+ ],
+ "%n plik": [
+  "%n plik",
+  "%n pliki",
+  "%n plików"
+ ],
+ "Otworzyć naraz %n element?": [
+  "Otworzyć naraz %n element?",
+  "Otworzyć naraz %n elementy?",
+  "Otworzyć naraz %n elementów?"
+ ],
+ "Przeniesiono %n element.": [
+  "Przeniesiono %n element.",
+  "Przeniesiono %n elementy.",
+  "Przeniesiono %n elementów."
+ ]
+}
