@@ -30,7 +30,7 @@ Window {
     readonly property var view: pane.view
     property var leftPane: first                    // przy podziale nowy panel otwiera się po prawej
     property bool split: false
-    readonly property bool canSplit: area.width >= 480
+    readonly property bool canSplit: win.width - side.width >= 480      // nie area: przy starcie treść okna nie ma jeszcze rozmiaru
     readonly property bool both: split && canSplit  // w wąskim oknie widać tylko aktywny
     property real ratio: 0.5
     property var dragFrom: null                     // katalog, z którego są przeciągane pliki
@@ -72,7 +72,7 @@ Window {
 
     readonly property bool canGoUp: win.folder.path !== "/" && !win.folder.trashTop
     function parentOf(p) { return p.substring(0, p.lastIndexOf("/")) || "/" }
-    function goUp() { if (canGoUp) go(parentOf(win.folder.path), win.folder.path) }
+    function goUp() { if (canGoUp) go(Places.parentOf(win.folder.path), win.folder.path) }
 
     // ---------- działania ----------
     function openSelected() {
@@ -112,7 +112,7 @@ Window {
                       action: () => FileOps.remove(sel) })
     }
     function emptyTrash() {
-        dialogs.ask({ title: "Opróżnić kosz?", danger: true, accept: "Opróżnij", text: "Wszystko, co jest w koszu, zostanie usunięte na zawsze.",
+        dialogs.ask({ title: "Opróżnić kosz?", danger: true, accept: "Opróżnij", text: "Wszystko, co jest w koszu, także na podłączonych dyskach, zostanie usunięte na zawsze.",
                       action: () => FileOps.emptyTrash() })
     }
     function notify(kind, text, undo) { status.notify(kind, text, !!undo) }
@@ -128,7 +128,11 @@ Window {
         if (Shell.startSelect !== "") win.folder.selectLater([Shell.startSelect])
         ratio = Number(Shell.pref("ratio", 0.5)) || 0.5
         view.forceActiveFocus()
-        if (Shell.pref("split", "false").toString() === "true") openSplit()
+        if (Shell.pref("split", "false").toString() === "true") {
+            var where = Shell.pref("splitPath", "")
+            openSplit()
+            if (split && where !== "") other.show(where, "")
+        }
     }
     onGridChanged: Shell.setPref("grid", grid)
     onClosing: (e) => {
@@ -157,6 +161,7 @@ Window {
         function onConflict(info) { dialogs.conflict(info) }
     }
 
+    Connections { target: Places; function onChanged() { for (var p of [first, second]) if (p.folder.trashTop) p.folder.refresh() } }     // kosz nowego dysku
     Connections {
         target: Disks
         function onOpened(path) { win.go(path) }

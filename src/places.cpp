@@ -88,6 +88,12 @@ void Places::removeBookmark(const QString &path)
     rebuild();
 }
 
+QString Places::parentOf(const QString &path)
+{
+    const QString up = path.left(path.lastIndexOf(QLatin1Char('/')));
+    return up.isEmpty() ? QStringLiteral("/") : FileOps::trashTopOf(up) == up ? trash() : up;
+}
+
 QVariantList Places::crumbs(const QString &path) const
 {
     QString root = QStringLiteral("/"), label = QStringLiteral("/");
@@ -101,6 +107,10 @@ QVariantList Places::crumbs(const QString &path) const
         }
     }
     QVariantList out { QVariantMap { { QStringLiteral("label"), label }, { QStringLiteral("path"), root } } };
+    if (const QString t = FileOps::trashTopOf(path); !t.isEmpty() && t != trash()) {
+        root = t;
+        out = { QVariantMap { { QStringLiteral("label"), QStringLiteral("Kosz") }, { QStringLiteral("path"), trash() } } };
+    }
     QString at = root == QLatin1String("/") ? QString() : root;
     for (const QString &part : path.mid(root.size()).split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
         at += QLatin1Char('/') + part;

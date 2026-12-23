@@ -123,6 +123,7 @@ private:
     QThreadPool m_pool;
     Token m_stop;
     QTimer m_refresh;
-    int m_inotify = -1, m_watch = -1;
+    int m_inotify = -1;
+    QList<int> m_watches;           // kosz obserwuje kilka katalogów
     QSocketNotifier *m_notifier = nullptr;
 };

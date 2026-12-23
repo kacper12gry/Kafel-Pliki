@@ -51,11 +51,11 @@ Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`,
 
 ## Testy
 
-`ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`). `tst_ui` obsługuje prawdziwe okno
+`ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków
+(`KAFEL_PLIKI_MOUNTINFO`), żeby nie ruszyć prawdziwych koszy. `tst_ui` obsługuje prawdziwe okno
 myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty), `tst_diskui` – panel nośników na atrapie UDisks2. `scripts/test-drag.sh` – przeciąganie w Kaflu
 na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`).
 
 ## Czego jeszcze nie ma
 
-Archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal). Kosz pokazuje tylko
-kosz konta: pliki wyrzucone z pendrive’a leżą w koszu na nim.
+Archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal).

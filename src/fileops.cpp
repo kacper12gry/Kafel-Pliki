@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QSet>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
@@ -90,9 +91,9 @@ public:
             break;
         case EmptyTrash: {
             m_title = QStringLiteral("Opróżnianie kosza");
-            for (const char *sub : { "/files", "/info" }) {
+            for (const QString &bin : QStringList(trashDir()) + diskTrashDirs()) for (const char *sub : { "/files", "/info" }) {
                 int err = 0;
-                const QString dir = trashDir() + QLatin1String(sub);
+                const QString dir = bin + QLatin1String(sub);
                 for (const QString &n : namesIn(dir, &err)) {
                     if (stopped()) return;
                     erase(join(dir, n));
@@ -572,8 +573,7 @@ private:
             if (l.startsWith("Path=")) { was = QFile::decodeName(QByteArray::fromPercentEncoding(l.mid(5).trimmed())); break; }
         f.close();
         if (was.isEmpty()) { fail(trashed, QStringLiteral("nie wiadomo, skąd pochodzi")); return; }
-        if (!was.startsWith(QLatin1Char('/'))) was = join(dirOf(dirOf(dirOf(info))), was);      // kosz innego dysku: ścieżka względna
-        back({ cleaned(trashed), cleaned(was), true });
+        back({ cleaned(trashed), trashOrigin(dirOf(dirOf(info)), was), true });
     }
 
     // Element wraca na dawne miejsce; zajęte miejsce to błąd, nie zastąpienie
@@ -620,6 +620,54 @@ FileOps::~FileOps()
 }
 
 QString FileOps::trashDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash"); }
+
+QStringList FileOps::diskTrashDirs()
+{
+    QFile f(qEnvironmentVariable("KAFEL_PLIKI_MOUNTINFO", QStringLiteral("/proc/self/mountinfo")));
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const QByteArray uid = QByteArray::number(::getuid());
+    const auto mine = [](const QByteArray &p, struct stat *st) { return ::lstat(p.constData(), st) == 0 && S_ISDIR(st->st_mode) && st->st_uid == ::getuid(); };
+    QStringList out;
+    QSet<std::pair<quint64, quint64>> seen;                     // ten sam dysk zamontowany w dwóch miejscach
+    struct stat st {};
+    if (::stat(enc(trashDir()).constData(), &st) == 0) seen.insert({ st.st_dev, st.st_ino });
+    for (const QByteArray &line : f.readAll().split('\n')) {
+        const qsizetype dash = line.indexOf(" - ");
+        const QList<QByteArray> a = line.left(dash).split(' '), b = line.mid(dash + 3).split(' ');
+        if (dash < 0 || a.size() < 6 || b.size() < 2 || !b[1].startsWith("/dev/")) continue;     // bez sieciowych: mogą nie odpowiadać
+        QByteArray top;                                         // spacja w ścieżce to „\040”
+        for (int i = 0; i < a[4].size(); ++i)
+            if (a[4][i] == '\\' && i + 3 < a[4].size()) { top += char(a[4].mid(i + 1, 3).toInt(nullptr, 8)); i += 3; }
+            else top += a[4][i];
+        if (top == "/") top.clear();
+        struct stat shared {};
+        const bool sticky = ::lstat((top + "/.Trash").constData(), &shared) == 0 && S_ISDIR(shared.st_mode) && (shared.st_mode & S_ISVTX);
+        for (const QByteArray &t : { top + "/.Trash-" + uid, sticky ? top + "/.Trash/" + uid : QByteArray() })
+            if (!t.isEmpty() && mine(t, &st) && !seen.contains({ st.st_dev, st.st_ino })) {
+                seen.insert({ st.st_dev, st.st_ino });
+                out << QFile::decodeName(t);
+            }
+    }
+    return out;
+}
+
+QString FileOps::trashOrigin(const QString &trashDir, const QString &recorded)
+{
+    if (recorded.startsWith(QLatin1Char('/'))) return cleaned(recorded);
+    const QString up = dirOf(cleaned(trashDir));
+    return cleaned(join(nameOf(up) == QLatin1String(".Trash") ? dirOf(up) : up, recorded));
+}
+
+QString FileOps::trashTopOf(const QString &path)
+{
+    const QString home = trashDir() + QStringLiteral("/files"), uid = QString::number(::getuid());
+    if (path == home || path.startsWith(home + QLatin1Char('/'))) return home;
+    for (const QString &t : { QStringLiteral("/.Trash-") + uid + QStringLiteral("/files"), QStringLiteral("/.Trash/") + uid + QStringLiteral("/files") }) {
+        const qsizetype i = path.indexOf(t), end = i + t.size();
+        if (i >= 0 && (path.size() == end || path.at(end) == QLatin1Char('/'))) return path.left(end);
+    }
+    return {};
+}
 
 void FileOps::start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo)
 {

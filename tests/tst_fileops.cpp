@@ -261,6 +261,34 @@ private slots:
         QCOMPARE(wait(o), QStringList());
     }
 
+    void trashOnDisks()
+    {
+        const QString uid = QString::number(getuid()), m1 = d + "/dysk a", m2 = d + "/m2";
+        const auto fill = [](const QString &bin, const QByteArray &rec) { put(bin + "/files/plik", "z dysku"); put(bin + "/info/plik.trashinfo", "[Trash Info]\nPath=" + rec + "\nDeletionDate=2026-01-01T10:00:00\n"); };
+        fill(m1 + "/.Trash-" + uid, "kat/dawna%20nazwa.txt");
+        fill(m2 + "/.Trash/" + uid, "inna.txt");
+        put(d + "/m3/.Trash-" + uid + "x/files/obcy"); put(d + "/siec/.Trash-" + uid + "/files/sieciowy");
+        QVERIFY(::chmod(QFile::encodeName(m2 + "/.Trash").constData(), 01777) == 0);
+        const auto line = [](QString p, const char *src) { return "36 35 8:1 / " + p.replace(" ", "\\040").toUtf8() + " rw,relatime shared:1 - ext4 " + src + " rw\n"; };
+        put(QDir::homePath() + "/mountinfo", line(m1, "/dev/sdx1") + line(m1, "/dev/sdx1") + line(m2, "/dev/sdx2") + line(d + "/m3", "/dev/sdx3") + line(d + "/siec", "serwer:/x"));
+        QCOMPARE(FileOps::diskTrashDirs(), QStringList({ m1 + "/.Trash-" + uid, m2 + "/.Trash/" + uid }));
+        QCOMPARE(FileOps::trashTopOf(m1 + "/.Trash-" + uid + "/files/a/b"), m1 + "/.Trash-" + uid + "/files");
+        QCOMPARE(FileOps::trashTopOf(m1 + "/.Trash-" + uid + "9/files/a"), QString());
+        FileOps o;
+        o.restore({ m1 + "/.Trash-" + uid + "/files/plik", m2 + "/.Trash/" + uid + "/files/plik" });
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(m1 + "/kat/dawna nazwa.txt"), QByteArray("z dysku"));
+        QCOMPARE(get(m2 + "/inna.txt"), QByteArray("z dysku"));
+        fill(m1 + "/.Trash-" + uid, "a"); fill(m2 + "/.Trash/" + uid, "b");
+        o.emptyTrash();
+        QCOMPARE(wait(o), QStringList());
+        QVERIFY(ls(m1 + "/.Trash-" + uid + "/files").isEmpty() && ls(m2 + "/.Trash/" + uid + "/info").isEmpty());
+        QVERIFY(QFile::exists(d + "/m3/.Trash-" + uid + "x/files/obcy") && QFile::exists(d + "/siec/.Trash-" + uid + "/files/sieciowy"));
+        QCOMPARE(get(m1 + "/kat/dawna nazwa.txt"), QByteArray("z dysku"));                           // reszta dysku nietknięta
+        QFile::remove(QDir::homePath() + "/mountinfo");
+        QCOMPARE(FileOps::diskTrashDirs(), QStringList());
+    }
+
     void archives()
     {
         for (const char *ext : { "zip", "tar.gz", "tar.zst" }) {

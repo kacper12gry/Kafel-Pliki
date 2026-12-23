@@ -18,6 +18,7 @@ struct TestHome {
         qputenv("XDG_CONFIG_DIRS", h + "/etc");
         qputenv("XDG_CURRENT_DESKTOP", "Kafel");
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + h + "/nie-ma");       // nigdy prawdziwe dyski
+        qputenv("KAFEL_PLIKI_MOUNTINFO", h + "/mountinfo");       // nigdy kosze prawdziwych dysków; brak pliku = brak dysków
         for (const char *d : { "/share/applications", "/config/kafel", "/cache", "/etc", "/bin" }) QDir().mkpath(dir.path() + QLatin1String(d));
         if (QDir::homePath() != dir.path()) qFatal("HOME nie jest testowy");
     }

@@ -7,6 +7,7 @@
 #include <QDBusVirtualObject>
 #include <QGuiApplication>
 #include <QProcess>
+#include <QSettings>
 #include <QTest>
 
 // Panel z nośnikami na atrapie UDisks2 (prywatna magistrala zamiast systemowej – prawdziwe dyski są niewidoczne)
@@ -83,12 +84,17 @@ private slots:
         fake.base = h + "/media";
         QDBusConnection c = QDBusConnection::connectToBus(qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS"), "atrapa");
         QVERIFY(c.isConnected() && c.registerService("org.freedesktop.UDisks2") && c.registerVirtualObject("/org/freedesktop/UDisks2", &fake, QDBusConnection::SubPath));
+        { QSettings s; s.setValue("split", true); s.setValue("splitPath", h + "/config"); }         // poprzednio były dwa panele
         app = new App(h);
         w = app->window();
         QVERIFY(w);
+        QTRY_COMPARE(app->second.path(), h + "/config");
+        QCOMPARE(app->folder.path(), h);
         w->resize(960, 620);
         w->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(w));
+        QTest::keyClick(w, Qt::Key_F3);                                      // dalej jeden, aktywny pierwszy
+        QCOMPARE(app->second.path(), QString());
         QTRY_COMPARE(app->disks.drives().size(), 2);
         QVERIFY(!fake.log.join(" ").contains("Mount"));                      // samo nic się nie montuje
         shot("15-dyski");

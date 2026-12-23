@@ -16,6 +16,7 @@
 #include <QQuickItem>
 #include <QTest>
 #include <QTimer>
+#include <unistd.h>
 
 // Prawdziwe okno obsługiwane myszą i klawiaturą. KAFEL_PLIKI_SHOTS=/katalog – zapisuje też zrzuty.
 class TestUi : public QObject
@@ -393,6 +394,44 @@ private slots:
         QCOMPARE(app->folder.path(), d);
         QDir(a).removeRecursively();
         QTRY_COMPARE(app->folder.indexOf(a), -1);
+        QTest::qWait(50);
+    }
+
+    void trashOfDisk()
+    {
+        const QString disk = h + "/dysk", bin = disk + "/.Trash-" + QString::number(getuid());
+        put(bin + "/files/kat.1/w środku.txt"); put(bin + "/info/kat.1.trashinfo", "[Trash Info]\nPath=Zdj%C4%99cia/kat\nDeletionDate=2026-01-01T10:00:00\n");
+        open(Places::trash());
+        const int before = app->folder.count();
+        put(h + "/mountinfo", "36 35 8:1 / " + disk.toUtf8() + " rw shared:1 - vfat /dev/sdx1 rw\n");
+        emit app->places.changed();                                                                  // podłączony dysk
+        QTRY_COMPARE(app->folder.count(), before + 1);
+        const QVariantMap e = app->folder.get(app->folder.indexOf(bin + "/files/kat.1"));
+        QCOMPARE(e.value("name").toString(), QString("kat"));
+        open(bin + "/files/kat.1");
+        QVERIFY(app->folder.trash() && !app->folder.trashTop());
+        QCOMPARE(app->places.crumbs(app->folder.path()).size(), 2);
+        shot("22-kosz-dysku");
+        key(Qt::Key_Backspace);
+        QTRY_COMPARE(app->folder.path(), Places::trash());
+        QFile::remove(h + "/mountinfo");
+        QDir(disk).removeRecursively();
+        open(d);
+    }
+
+    void narrowToolbar()
+    {
+        w->resize(430, 620);
+        QTest::qWait(100);
+        shot("23-waskie-sciezka");
+        key(Qt::Key_F, Qt::ControlModifier);
+        type("not");
+        QVERIFY(app->folder.filter() == "not");
+        shot("24-waskie-szukanie");
+        key(Qt::Key_Escape);
+        QCOMPARE(app->folder.filter(), QString());
+        QVERIFY(!qvariant_cast<QObject *>(w->property("toolbar"))->property("searching").toBool());
+        w->resize(960, 620);
         QTest::qWait(50);
     }
 

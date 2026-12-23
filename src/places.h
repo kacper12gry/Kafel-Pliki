@@ -20,6 +20,7 @@ public:
 
     Q_INVOKABLE void addBookmark(const QString &path);
     Q_INVOKABLE void removeBookmark(const QString &path);
+    Q_INVOKABLE static QString parentOf(const QString &path);     // z kosza na dysku wraca się do Kosza
     Q_INVOKABLE QVariantList crumbs(const QString &path) const;   // { label, path } – od miejsca z panelu albo od „/”
     Q_INVOKABLE static QString resolve(const QString &typed, const QString &base);   // wpisana ścieżka: ~, względna, file://
 

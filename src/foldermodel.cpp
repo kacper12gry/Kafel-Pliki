@@ -91,7 +91,7 @@ FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent)
             while ((n = ::read(m_inotify, buf, sizeof buf)) > 0)
                 for (char *p = buf; p < buf + n;) {
                     const auto *ev = reinterpret_cast<const inotify_event *>(p);
-                    if (ev->wd == m_watch) any = true;
+                    if (m_watches.contains(ev->wd)) any = true;
                     p += sizeof(inotify_event) + ev->len;
                 }
             // nie przesuwany przy każdym zdarzeniu – lista rośnie też w trakcie długiego kopiowania
@@ -146,7 +146,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 }
 
 bool FolderModel::trashTop() const { return m_path == trashFiles(); }
-bool FolderModel::trash() const { return trashTop() || m_path.startsWith(trashFiles() + QLatin1Char('/')); }
+bool FolderModel::trash() const { return !FileOps::trashTopOf(m_path).isEmpty(); }
 
 void FolderModel::setPath(const QString &p)
 {
@@ -156,8 +156,7 @@ void FolderModel::setPath(const QString &p)
     if (path.isEmpty()) {                                       // schowany panel: koniec czytania i obserwowania
         if (m_stop) *m_stop = true;
         m_refresh.stop();
-        if (m_watch >= 0) ::inotify_rm_watch(m_inotify, m_watch);
-        m_watch = -1;
+        for (const int w : std::exchange(m_watches, {})) ::inotify_rm_watch(m_inotify, w);
         m_loading = m_fresh = m_again = m_writable = false;
         m_free = -1;
         m_filter.clear(); m_search.clear(); m_later.clear(); m_error.clear();
@@ -203,8 +202,8 @@ void FolderModel::start(bool fresh)
         m_error.clear();
         m_all.clear();
         apply(true);
-        watch();                                                // przed odczytem – zmiana w trakcie nie umknie
     }
+    if (fresh || trashTop()) watch();                           // przed odczytem – zmiana w trakcie nie umknie; kosze przybywają z dyskami
     emit stateChanged();
     m_pool.start([this, path = m_path, search = m_search, stop = m_stop] {
         const Scan s = scan(path, search, stop);
@@ -232,6 +231,7 @@ FolderModel::Scan FolderModel::scan(const QString &path, const QString &search, 
     const QMimeDatabase db;
     const bool trash = path == trashFiles();
     QStringList todo { path };
+    if (trash) for (const QString &t : FileOps::diskTrashDirs()) todo << t + QStringLiteral("/files");
     while (!todo.isEmpty()) {
         const QString dir = todo.takeFirst();
         const int fd = ::open(QFile::encodeName(dir).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -263,11 +263,12 @@ FolderModel::Scan FolderModel::scan(const QString &path, const QString &search, 
             }
             Entry en = entryFor(fd, e->d_name, dir, db);
             if (trash) {
-                QFile info(FileOps::trashDir() + QStringLiteral("/info/") + en.name + QStringLiteral(".trashinfo"));
+                const QString bin = dir.section(QLatin1Char('/'), 0, -2);
+                QFile info(bin + QStringLiteral("/info/") + en.name + QStringLiteral(".trashinfo"));
                 if (info.open(QIODevice::ReadOnly))
                     for (const QByteArray &l : info.read(16384).split('\n'))
                         if (l.startsWith("Path=")) {
-                            const QString was = QFile::decodeName(QByteArray::fromPercentEncoding(l.mid(5).trimmed()));
+                            const QString was = FileOps::trashOrigin(bin, QFile::decodeName(QByteArray::fromPercentEncoding(l.mid(5).trimmed())));
                             en.origin = was.section(QLatin1Char('/'), 0, -2);
                             if (const QString n = was.section(QLatin1Char('/'), -1); !n.isEmpty()) en.name = n;
                         }
@@ -287,11 +288,13 @@ FolderModel::Scan FolderModel::scan(const QString &path, const QString &search, 
 void FolderModel::watch()
 {
     if (m_inotify < 0) return;
-    if (m_watch >= 0) ::inotify_rm_watch(m_inotify, m_watch);
-    m_watch = m_search.isEmpty()
-        ? ::inotify_add_watch(m_inotify, QFile::encodeName(m_path).constData(),
-                              IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR)
-        : -1;
+    for (const int w : std::exchange(m_watches, {})) ::inotify_rm_watch(m_inotify, w);
+    if (!m_search.isEmpty()) return;
+    QStringList dirs { m_path };
+    if (trashTop()) for (const QString &t : FileOps::diskTrashDirs()) dirs << t + QStringLiteral("/files");
+    for (const QString &d : std::as_const(dirs))
+        if (const int w = ::inotify_add_watch(m_inotify, QFile::encodeName(d).constData(),
+                IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR); w >= 0) m_watches << w;
 }
 
 bool FolderModel::less(const Entry &a, const Entry &b) const
@@ -302,7 +305,10 @@ bool FolderModel::less(const Entry &a, const Entry &b) const
     else if (m_sortKey == QLatin1String("time")) c = a.time < b.time ? -1 : a.time > b.time;
     else if (m_sortKey == QLatin1String("type")) c = m_collator.compare(a.type, b.type);
     if (c) return m_descending ? c > 0 : c < 0;
-    c = m_collator.compare(a.name, b.name);
+    // bez rozszerzenia: „Plik.txt” przed „Plik (2).txt”
+    const auto stem = [](const Entry &e) { const qsizetype dot = e.dir ? -1 : e.name.lastIndexOf(QLatin1Char('.')); return QStringView(e.name).left(dot > 0 ? dot : e.name.size()); };
+    c = m_collator.compare(stem(a), stem(b));
+    if (!c) c = m_collator.compare(a.name, b.name);
     if (c) return m_descending && m_sortKey == QLatin1String("name") ? c > 0 : c < 0;
     return a.path < b.path;
 }

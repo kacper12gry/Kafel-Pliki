@@ -10,10 +10,11 @@ Item {
     property alias pathField: path
     property alias searchField: search
     readonly property bool narrow: width < 620
+    property bool searching: false                      // w wąskim oknie szukanie to przycisk, a otwarte zajmuje miejsce ścieżki
 
     function editPath() { editing = true; path.text = win.folder.path; path.input.forceActiveFocus(); path.input.selectAll() }
-    function focusSearch() { search.input.forceActiveFocus(); search.input.selectAll() }
-    function sync() { editing = false; search.text = win.folder.search || win.folder.filter }      // inny panel – inne szukanie
+    function focusSearch() { searching = true; search.input.forceActiveFocus(); search.input.selectAll() }
+    function sync() { editing = false; search.text = win.folder.search || win.folder.filter; searching = search.text !== "" }      // inny panel – inne szukanie
     function closeEditors() { editing = false; search.text = "" }
 
     Row {
@@ -26,6 +27,7 @@ Item {
 
     Item {
         id: where
+        visible: !bar.narrow || !bar.searching
         anchors.left: nav.right; anchors.leftMargin: Style.s2
         anchors.right: search.left; anchors.rightMargin: Style.s2
         anchors.verticalCenter: parent.verticalCenter
@@ -66,6 +68,12 @@ Item {
                 }
             }
         }
+        Rectangle {                                     // ucięty początek ścieżki
+            visible: crumbs.visible && crumbs.contentX > 0.5
+            x: 1; y: 1; width: 28; height: parent.height - 2
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Style.surface }
+                                 GradientStop { position: 1; color: Qt.rgba(Style.surface.r, Style.surface.g, Style.surface.b, 0) } }
+        }
         TextField {
             id: path
             anchors.fill: parent
@@ -86,9 +94,11 @@ Item {
         id: search
         anchors.right: right.left; anchors.rightMargin: Style.s2
         anchors.verticalCenter: parent.verticalCenter
-        width: bar.narrow ? 120 : 210
+        visible: !bar.narrow || bar.searching
+        width: !bar.narrow ? 210 : bar.searching ? right.x - nav.x - nav.width - 2 * Style.s2 : 0
+        input.onActiveFocusChanged: if (!input.activeFocus && text === "") bar.searching = false
         placeholder: "Szukaj"
-        onTextChanged: { if (win.folder.search !== "" && text !== win.folder.search) win.folder.startSearch(""); if (win.folder.search === "") win.folder.filter = text }
+        onTextChanged: { if (text === "" && !input.activeFocus) bar.searching = false; if (win.folder.search !== "" && text !== win.folder.search) win.folder.startSearch(""); if (win.folder.search === "") win.folder.filter = text }
         onAccepted: { if (text.trim() !== "" && !win.folder.trash) win.folder.startSearch(text); win.view.forceActiveFocus() }
         onKeyPressed: (e) => {
             if (e.key === Qt.Key_Escape) { text = ""; win.view.forceActiveFocus(); e.accepted = true }
@@ -100,8 +110,9 @@ Item {
         id: right
         anchors.right: parent.right; anchors.rightMargin: Style.s3
         anchors.verticalCenter: parent.verticalCenter
+        Button { visible: bar.narrow && !bar.searching; kind: "subtle"; icon: "search"; onClicked: bar.focusSearch() }
         Button { kind: "subtle"; icon: win.grid ? "view-list" : "view-grid"; onClicked: win.grid = !win.grid }
-        Button { kind: "subtle"; icon: "view-split"; enabled: win.canSplit; onClicked: win.toggleSplit() }
+        Button { kind: "subtle"; icon: "view-split"; visible: win.canSplit; onClicked: win.toggleSplit() }
         Button {
             id: more
             kind: "subtle"; icon: "chevron-down"

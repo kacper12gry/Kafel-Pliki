@@ -186,7 +186,7 @@ Item {
                 model: {
                     var i = d.spec.info, r = [["Rozmiar", Shell.measured]]
                     if (one) r = [["Typ", i.type + (i.isDir ? "" : " (" + i.mime + ")")]].concat(r, [["Położenie", i.dir]], i.target ? [["Wskazuje na", i.target]] : [],
-                                  [["Zmieniony", Shell.timeText(i.modified)], ["Właściciel", i.owner], ["Uprawnienia", i.rights]])
+                                  [["Zmieniony", Shell.timeText(i.modified)]], i.mine ? [] : [["Właściciel", i.owner], ["Uprawnienia", i.rights]])
                     else r.push(["Położenie", win.folder.path])
                     return r
                 }
@@ -210,7 +210,10 @@ Item {
                     readonly property int bits: (d.spec.info.mode >> (6 - 3 * index)) & 7
                     width: parent.width; height: Style.controlHeight
                     Label { anchors.verticalCenter: parent.verticalCenter; text: ac.modelData; secondary: true }
+                    Label { x: 118 + seg.width + Style.s3; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; secondary: true; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            text: d.spec.info.owner.split(" / ")[ac.index] || "" }
                     Segmented {
+                        id: seg
                         x: 118
                         model: [{ id: 0, label: "Nic" }, { id: 1, label: "Odczyt" }, { id: 2, label: "Zapis" }]
                         current: ac.bits & 2 ? 2 : ac.bits & 4 ? 1 : 0

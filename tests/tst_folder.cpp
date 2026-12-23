@@ -16,6 +16,17 @@ class TestFolder : public QObject
 private slots:
     void init() { d = QDir::homePath() + "/f" + QString::number(++n); QDir().mkpath(d); }
 
+    void copiesAfterOriginal()
+    {
+        for (const char *f : { "Notatki (2).txt", "Notatki.txt", "Notatki (10).txt", "Notatki.md", ".x", "Notatnik" }) put(d + "/" + f);
+        FolderModel m;
+        m.setShowHidden(true);
+        m.setPath(d);
+        QTRY_COMPARE(names(m).size(), 6);
+        const QStringList n = names(m);
+        QCOMPARE(n.mid(n.indexOf("Notatki.md")), QStringList({ "Notatki.md", "Notatki.txt", "Notatki (2).txt", "Notatki (10).txt", "Notatnik" }));
+    }
+
     void sortFilterHidden()
     {
         for (const char *f : { "plik 10", "plik 2", "Żaba", "ala", ".ukryty" }) put(d + "/" + QString::fromUtf8(f), "12");

@@ -62,6 +62,10 @@ public:
     Q_INVOKABLE static QString nameError(const QString &name);
     Q_INVOKABLE static QString freeName(const QString &dir, const QString &name);   // „plik (2).txt”
     Q_INVOKABLE static QString freeArchive(const QString &dir, const QString &base);  // wolna nazwa „base.zip”
+    // kosze na podłączonych dyskach (dysk/.Trash-UID albo dysk/.Trash/UID), tylko własne; lista dysków: /proc/self/mountinfo
+    static QStringList diskTrashDirs();
+    static QString trashOrigin(const QString &trashDir, const QString &recorded);    // Path= z .trashinfo; na dysku jest względna
+    static QString trashTopOf(const QString &path);                           // katalog „files” kosza, w którym leży ścieżka, albo ""
     static QString trashDir();                                                // …/Trash (kosz konta)
 
 signals:
