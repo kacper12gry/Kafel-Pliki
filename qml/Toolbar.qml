@@ -109,7 +109,11 @@ Item {
                                               run: () => Folder.sortBy(key, Folder.sortKey === key && !Folder.descending) })
                 dialogs.menu(p.x - 260, p.y, [
                     { id: "folder", label: "Nowy katalog", icon: "folder-new", enabled: win.canCreate, run: () => dialogs.create(true) },
+                    { id: "tab", label: "Nowa karta", icon: "plus", run: () => win.newTab(Folder.path, false) },
                     { id: "window", label: "Nowe okno", icon: "external", run: () => Apps.newWindow(Folder.path) },
+                    { separator: true },
+                    { id: "bigger", label: "Większe ikony", icon: "plus", enabled: win.grid, run: () => win.zoom(1) },
+                    { id: "smaller", label: "Mniejsze ikony", icon: "minus", enabled: win.grid, run: () => win.zoom(-1) },
                     { separator: true }, { header: true, label: "Sortowanie" },
                     sort("name", "Nazwa"), sort("time", "Data zmiany"), sort("size", "Rozmiar"), sort("type", "Typ"),
                     { separator: true },

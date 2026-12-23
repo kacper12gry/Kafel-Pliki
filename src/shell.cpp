@@ -10,7 +10,10 @@
 #include <QMimeDatabase>
 #include <QUrl>
 
+#include <cerrno>
+#include <cstring>
 #include <sys/stat.h>
+#include <unistd.h>
 
 // ---------- schowek ----------
 
@@ -115,7 +118,34 @@ QVariantMap Shell::details(const QString &path)
     return { { QStringLiteral("name"), i.fileName() }, { QStringLiteral("dir"), i.path() }, { QStringLiteral("isDir"), i.isDir() },
              { QStringLiteral("mime"), t.name() }, { QStringLiteral("type"), i.isDir() ? QStringLiteral("Katalog") : t.comment() },
              { QStringLiteral("target"), i.isSymLink() ? i.readSymLink() : QString() }, { QStringLiteral("modified"), i.lastModified() },
-             { QStringLiteral("owner"), i.owner() + QStringLiteral(" / ") + i.group() }, { QStringLiteral("rights"), rights } };
+             { QStringLiteral("owner"), i.owner() + QStringLiteral(" / ") + i.group() }, { QStringLiteral("rights"), rights },
+             { QStringLiteral("mode"), int(st.st_mode & 0777) }, { QStringLiteral("mine"), st.st_uid == ::geteuid() && !i.isSymLink() } };
+}
+
+static QString changeMode(const QString &path, mode_t clear, mode_t set)
+{
+    const QByteArray p = QFile::encodeName(path);
+    struct stat st {};
+    if (::lstat(p.constData(), &st) != 0) return QString::fromLocal8Bit(std::strerror(errno));
+    if (S_ISLNK(st.st_mode)) return QStringLiteral("To dowiązanie.");
+    return ::chmod(p.constData(), (st.st_mode & 07777 & ~clear) | set) == 0 ? QString() : QString::fromLocal8Bit(std::strerror(errno));
+}
+
+QString Shell::setAccess(const QString &path, int who, int level)
+{
+    if (who < 0 || who > 2) return {};
+    const bool dir = QFileInfo(path).isDir();
+    mode_t bits = level == 2 ? 6 : level == 1 ? 4 : 0;
+    if (dir && bits) bits |= 1;
+    // z odebranym odczytem pliku znika też jego uruchamianie
+    const mode_t clear = dir || !bits ? 7 : 6;
+    return changeMode(path, clear << (6 - 3 * who), bits << (6 - 3 * who));
+}
+
+QString Shell::setExecutable(const QString &path, bool on)
+{
+    const int mode = details(path).value(QStringLiteral("mode")).toInt();
+    return changeMode(path, 0111, on ? mode_t((mode & 0444) >> 2) | 0100 : 0);       // tylko ci, którzy mogą czytać
 }
 
 void Shell::stopMeasuring() { if (m_stop) *m_stop = true; }

@@ -6,6 +6,17 @@ import KafelPliki.Core
 Rectangle {
     id: side
     color: Style.nav
+    // nośniki z UDisks2 (także niezamontowane, z wysuwaniem) zamiast samych punktów montowania
+    readonly property var entries: {
+        var vols = [], known = {}
+        for (var d of Disks.drives) for (var v of d.volumes) {
+            if (v.path) known[v.path] = true
+            vols.push({ path: v.path, label: v.label, kind: "volume", icon: v.locked ? "lock" : ({ usb: "usb", card: "card", optical: "optical" })[d.kind] || "disk",
+                        volume: v.id, drive: d.id, busy: d.busy, mounted: v.mounted, detail: v.detail })
+        }
+        return Places.items.filter(i => i.kind !== "disk" || !known[i.path]).concat(vols)
+    }
+    function visit(e) { if (e.kind === "volume" && !e.path) Disks.open(e.volume); else win.go(e.path) }
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Style.line }
     Label { x: Style.s5; y: Style.s4; text: "Pliki"; level: "title"; font.pixelSize: 24; font.weight: Font.Light }
 
@@ -14,12 +25,12 @@ Rectangle {
         y: 62; width: parent.width - 1; height: parent.height - y
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: Places.items
+        model: side.entries
         delegate: Item {
             id: row
             required property var modelData
             required property int index
-            readonly property bool gap: index > 0 && (modelData.kind !== "folder") !== (Places.items[index - 1].kind !== "folder")
+            readonly property bool gap: index > 0 && (modelData.kind !== "folder") !== (side.entries[index - 1].kind !== "folder")
             width: list.width
             height: nav.height + (gap ? Style.s4 : 0)
             Rectangle { visible: row.gap; x: Style.s4; y: Style.s2; width: parent.width - 2 * x; height: 1; color: Style.line }
@@ -28,24 +39,37 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 height: 38
                 text: row.modelData.label; icon: row.modelData.icon
-                current: Folder.path === row.modelData.path
-                onClicked: win.go(row.modelData.path)
+                current: row.modelData.path !== "" && Folder.path === row.modelData.path
+                width: row.width - (ej.visible ? ej.width : 0)
+                onClicked: side.visit(row.modelData)
+                opacity: row.modelData.kind === "volume" && !row.modelData.mounted ? 0.65 : 1
             }
             Rectangle { anchors.fill: nav; visible: drop.containsDrag; color: "transparent"; border.width: 2; border.color: Style.accentInk }
             MouseArea {
                 anchors.fill: nav
-                acceptedButtons: Qt.RightButton
+                acceptedButtons: Qt.RightButton | Qt.MiddleButton
                 onClicked: (m) => {
+                    if (m.button === Qt.MiddleButton) { if (row.modelData.path) win.newTab(row.modelData.path, true); return }
                     var p = mapToItem(null, m.x, m.y), d = row.modelData, items = [
-                        { id: "open", label: "Otwórz", icon: "folder", run: () => win.go(d.path) },
-                        { id: "window", label: "Otwórz w nowym oknie", icon: "external", run: () => Apps.newWindow(d.path) }]
+                        { id: "open", label: "Otwórz", icon: "folder", run: () => side.visit(d) },
+                        { id: "tab", label: "Otwórz w nowej karcie", icon: "plus", enabled: d.path !== "", run: () => win.newTab(d.path, false) },
+                        { id: "window", label: "Otwórz w nowym oknie", icon: "external", enabled: d.path !== "", run: () => Apps.newWindow(d.path) }]
+                    if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: "Wysuń", icon: "eject", enabled: !d.busy, run: () => win.eject(d.drive) })
                     if (d.kind === "bookmark") items.push({ separator: true }, { id: "remove", label: "Usuń z ulubionych", icon: "close", run: () => Places.removeBookmark(d.path) })
                     if (d.kind === "trash") items.push({ separator: true }, { id: "empty", label: "Opróżnij kosz", icon: "delete", danger: true, run: () => win.emptyTrash() })
                     dialogs.menu(p.x, p.y, items)
                 }
             }
+            Button {
+                id: ej
+                visible: row.modelData.kind === "volume"
+                anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: nav.verticalCenter
+                kind: "subtle"; icon: "eject"; enabled: !row.modelData.busy
+                onClicked: win.eject(row.modelData.drive)
+            }
             DropArea {
                 id: drop
+                enabled: row.modelData.path !== ""
                 anchors.fill: nav
                 onDropped: (e) => view.dropped(e, row.modelData.kind === "trash" ? "trash" : row.modelData.path)
             }

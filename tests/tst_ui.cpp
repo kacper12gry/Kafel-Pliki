@@ -1,11 +1,16 @@
 #include "home.h"
 #include "app.h"
 #include "look.h"
+#include "thumbs.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QJSValue>
 #include <QPainter>
+#include <QPdfWriter>
+#include <QStandardPaths>
+#include <QProcess>
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QQuickItem>
@@ -278,6 +283,87 @@ private slots:
         QVERIFY(gv->property("contentY").toReal() > 100);                       // palec przewija, nie zaznacza
         QCOMPARE(app->folder.selectedCount(), sel);
         open(d);
+    }
+
+    void tabs()
+    {
+        QTest::mouseClick(w, Qt::MiddleButton, {}, cell("Projekt"));                                 // w tle
+        QCOMPARE(app->folder.path(), d);
+        QCOMPARE(w->property("tabs").value<QJSValue>().property("length").toInt(), 2);
+        key(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_COMPARE(app->folder.path(), d + "/Projekt");
+        QTRY_VERIFY(app->folder.count() > 0);
+        key(Qt::Key_T, Qt::ControlModifier);
+        open(d + "/Archiwum");
+        shot("10-karty");
+        key(Qt::Key_Left, Qt::AltModifier);                                                          // historia osobna w każdej karcie
+        QTRY_COMPARE(app->folder.path(), d + "/Projekt");
+        key(Qt::Key_W, Qt::ControlModifier);
+        key(Qt::Key_W, Qt::ControlModifier);
+        QTRY_COMPARE(app->folder.path(), d);
+        QCOMPARE(w->property("tabs").value<QJSValue>().property("length").toInt(), 1);
+        QVERIFY(w->isVisible());
+        QTRY_VERIFY(!app->folder.loading());
+    }
+
+    void zoomAndThumbnails()
+    {
+        QTest::mouseMove(w, QPoint(500, 580));
+        for (int i = 0; i < 2; ++i) key(Qt::Key_Plus, Qt::ControlModifier);
+        QCOMPARE(w->property("iconSize").toInt(), 128);
+        std::atomic_bool stop { false };
+        QProcess::execute("ffmpeg", { "-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:d=1", d + "/film #1 100%.mp4" });
+        if (QFile::exists(d + "/film #1 100%.mp4")) {                                                // krótszy niż 5 s
+            const QImage im = ThumbProvider::make(d + "/film #1 100%.mp4", "video", QSize(256, 256), stop);
+            QCOMPARE(im.size(), QSize(256, 144));
+        }
+        if (!QStandardPaths::findExecutable("pdftoppm").isEmpty()) {
+            { QPdfWriter pdf(d + "/dok ą.pdf"); QPainter p(&pdf); p.fillRect(0, 0, 4000, 4000, Qt::red); }
+            const QImage im = ThumbProvider::make(d + "/dok ą.pdf", "pdf", QSize(256, 256), stop);
+            QCOMPARE(im.height(), 256);                                                              // strona A4 w pionie
+            QVERIFY(im.width() > 170 && im.width() < 190);
+            QFile::remove(d + "/dok ą.pdf");
+        }
+        QCOMPARE(ThumbProvider::cacheable("/run/media/ja/x.mp4"), false);
+        QTest::qWait(1500);
+        shot("11-duze-ikony");
+        if (QFile::exists(d + "/film #1 100%.mp4")) QVERIFY(QFile::exists(ThumbProvider::cachePath(d + "/film #1 100%.mp4")));
+        for (int i = 0; i < 2; ++i) key(Qt::Key_Minus, Qt::ControlModifier);
+    }
+
+    void permissions()
+    {
+        const QString f = d + "/skrypt.py";
+        QFile::setPermissions(f, QFile::Permissions(0x6044));
+        QCOMPARE(Shell::setExecutable(f, true), QString());
+        QCOMPARE(Shell::details(f).value("rights").toString(), QString("rwxr-xr-x"));
+        Shell::setAccess(f, 2, 0); Shell::setAccess(f, 1, 1);
+        QCOMPARE(Shell::details(f).value("rights").toString(), QString("rwxr-x---"));
+        Shell::setExecutable(f, false);
+        QCOMPARE(Shell::details(f).value("rights").toString(), QString("rw-r-----"));
+        Shell::setAccess(d + "/Archiwum", 2, 1);
+        QVERIFY(Shell::details(d + "/Archiwum").value("rights").toString().endsWith("r-x"));
+        app->folder.select(app->folder.indexOf(f));
+        key(Qt::Key_Return, Qt::AltModifier);
+        QVERIFY(dialog());
+        shot("12-uprawnienia");
+        key(Qt::Key_Escape);
+    }
+
+    void archiveFromMenu()
+    {
+        QQmlExpression e(app->engine.rootContext(), w, "dialogs.compress(['" + d + "/Projekt'])");
+        e.evaluate();
+        QVERIFY(!e.hasError() && dialog());
+        shot("13-spakuj");
+        key(Qt::Key_Return);
+        QTRY_VERIFY(QFile::exists(d + "/Projekt.zip"));
+        QTRY_VERIFY(!dialog() && app->folder.indexOf(d + "/Projekt.zip") >= 0);
+        QTest::qWait(100);
+        QTest::mouseClick(w, Qt::RightButton, {}, cell("Projekt.zip"));
+        QVERIFY(dialog());
+        shot("14-menu-archiwum");
+        key(Qt::Key_Escape);
     }
 
     void folderDisappears()

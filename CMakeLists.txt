@@ -31,12 +31,13 @@ qt_add_qml_module(pliki
         src/apps.h src/apps.cpp
         src/fileops.h src/fileops.cpp
         src/foldermodel.h src/foldermodel.cpp
-        src/images.h
+        src/thumbs.h src/thumbs.cpp
         src/places.h src/places.cpp
         src/shell.h src/shell.cpp
     QML_FILES
         qml/Main.qml
         qml/Sidebar.qml
+        qml/TabBar.qml
         qml/Toolbar.qml
         qml/FileView.qml
         qml/FileItem.qml
@@ -45,7 +46,7 @@ qt_add_qml_module(pliki
 )
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
-target_link_libraries(pliki PUBLIC kafelui Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
+target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
 
 qt_add_executable(kafel-pliki src/main.cpp)
 target_compile_definitions(kafel-pliki PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
@@ -58,7 +59,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-pliki.desktop DESTINATION ${CMAK
 find_package(Qt6 QUIET OPTIONAL_COMPONENTS Test)
 if(TARGET Qt6::Test)
     enable_testing()
-    foreach(t fileops folder apps ui)
+    foreach(t fileops folder apps ui diskui)
         qt_add_executable(tst_${t} tests/tst_${t}.cpp)
         target_link_libraries(tst_${t} PRIVATE pliki plikiplugin kafeluiplugin Qt6::Test)
         add_test(NAME ${t} COMMAND tst_${t})

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "apps.h"
+#include "disks.h"          // Kafel-Ui
 #include "fileops.h"
 #include "foldermodel.h"
 #include "places.h"
@@ -22,6 +23,7 @@ public:
     Shell shell;
     Apps apps;
     Places places;
+    Disks disks;
     FileOps ops;
     FolderModel folder;
     QQmlApplicationEngine engine;

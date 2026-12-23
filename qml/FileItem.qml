@@ -25,7 +25,7 @@ Item {
     property bool hovered
     property bool dropTarget
     property var columns: ({})
-    readonly property int iconSize: grid ? 64 : 22
+    readonly property int iconSize: grid ? win.iconSize : 22
     // część, za którą się chwyta: w liście tylko ikona z nazwą, dalej zaczyna się zaznaczanie prostokątem
     function grabs(x, y) { return grid ? x > 6 && x < width - 6 && y > 4 && y < height - 4 : x < title.x + Math.min(title.width, title.implicitWidth) + Style.s2 }
 
@@ -53,7 +53,8 @@ Item {
             anchors.centerIn: parent
             width: it.grid ? it.width - 2 * Style.s3 : it.iconSize; height: it.iconSize
             fillMode: Image.PreserveAspectFit
-            sourceSize: Qt.size(128 * Screen.devicePixelRatio, 128 * Screen.devicePixelRatio)
+            readonly property int box: (it.iconSize > 96 ? 256 : 128) * Screen.devicePixelRatio
+            sourceSize: Qt.size(box, box)
             source: it.thumb
         }
         Rectangle {

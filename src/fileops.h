@@ -27,7 +27,8 @@ public:
     explicit FileOps(QObject *parent = nullptr);
     ~FileOps() override;
 
-    enum Kind { Copy, Move, Trash, Delete, EmptyTrash, Restore, Undo };
+    enum Kind { Copy, Move, Trash, Delete, EmptyTrash, Restore, Undo, Extract, Compress };
+    Q_ENUM(Kind)
     enum Answer { Skip, Replace, KeepBoth, Cancel };                          // Replace dwóch katalogów = scalenie
     Q_ENUM(Answer)
 
@@ -45,6 +46,11 @@ public:
     Q_INVOKABLE void remove(const QStringList &paths) { start(Delete, paths, {}); }
     Q_INVOKABLE void emptyTrash() { start(EmptyTrash, {}, {}); }
     Q_INVOKABLE void restore(const QStringList &trashed) { start(Restore, trashed, {}); }
+    // archiwa – przez tar, zip/unzip, 7z, unrar. Wypakowanie powstaje w ukrytym katalogu obok i dopiero całe dostaje nazwę.
+    Q_INVOKABLE void extract(const QStringList &archives, const QString &dir) { start(Extract, archives, dir); }
+    Q_INVOKABLE void compress(const QStringList &paths, const QString &archive) { start(Compress, paths, archive); }
+    Q_INVOKABLE static bool isArchive(const QString &mime);
+    Q_INVOKABLE static QString archiveError(const QString &name);             // "" – takie archiwum da się utworzyć
     Q_INVOKABLE void undo();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void answer(int a, bool forAll);                              // odpowiedź na conflict()
@@ -55,6 +61,7 @@ public:
     Q_INVOKABLE QString makeFile(const QString &dir, const QString &name);
     Q_INVOKABLE static QString nameError(const QString &name);
     Q_INVOKABLE static QString freeName(const QString &dir, const QString &name);   // „plik (2).txt”
+    Q_INVOKABLE static QString freeArchive(const QString &dir, const QString &base);  // wolna nazwa „base.zip”
     static QString trashDir();                                                // …/Trash (kosz konta)
 
 signals:

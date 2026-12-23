@@ -3,6 +3,8 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -257,6 +259,69 @@ private slots:
         QCOMPARE(ls(d + "/a/x").size(), 40);
         o.copy({ d + "/a/x/1" }, d + "/b");                             // po przerwaniu następna operacja działa
         QCOMPARE(wait(o), QStringList());
+    }
+
+    void archives()
+    {
+        for (const char *ext : { "zip", "tar.gz", "tar.zst" }) {
+            const QString w = d + "/" + ext, a = w + "/arch ą." + ext;
+            put(w + "/src/-rf", "opcja"); put(w + "/src/kat/plik ż.txt", "tresc"); put(w + "/src/.ukryty", "u");
+            QDir().mkpath(w + "/cel");
+            FileOps o;
+            QStringList r;
+            if (QString(ext) == "tar.zst" && QStandardPaths::findExecutable("zstd").isEmpty()) {
+                o.compress({ w + "/src/kat" }, a);
+                const QStringList e = wait(o);
+                QVERIFY(e.size() == 1 && e.first().contains("zstd") && !QFile::exists(a));
+                continue;
+            }
+            o.compress({ w + "/src/-rf", w + "/src/kat", w + "/src/.ukryty" }, a);
+            QCOMPARE(wait(o, &r), QStringList());
+            QCOMPARE(r, QStringList(a));
+            for (int i = 0; i < 2; ++i) {                               // drugi raz: obok, nic nie zastąpione
+                o.extract({ a }, w + "/cel");
+                QCOMPARE(wait(o, &r), QStringList());
+                const QString out = w + (i ? "/cel/arch ą (2)" : "/cel/arch ą");
+                QCOMPARE(r, QStringList(out));
+                QCOMPARE(get(out + "/-rf"), QByteArray("opcja"));
+                QCOMPARE(get(out + "/kat/plik ż.txt"), QByteArray("tresc"));
+                QCOMPARE(ls(out).size(), 3);
+            }
+            QCOMPARE(ls(w + "/cel").size(), 2);
+            o.compress({ w + "/src/kat" }, a);                          // zajęta nazwa: stare archiwum zostaje
+            const QByteArray before = get(a);
+            QCOMPARE(wait(o).size(), 1);
+            QCOMPARE(get(a), before);
+            o.compress({ w + "/src/kat" }, w + "/jeden." + ext);
+            QCOMPARE(wait(o), QStringList());
+            o.extract({ w + "/jeden." + ext }, w + "/cel");              // jeden katalog w środku – bez dodatkowego poziomu
+            QCOMPARE(wait(o), QStringList());
+            QCOMPARE(get(w + "/cel/kat/plik ż.txt"), QByteArray("tresc"));
+            put(w + "/zly." + ext, "to nie archiwum");
+            o.extract({ w + "/zly." + ext }, w + "/cel");
+            QCOMPARE(wait(o).size(), 1);
+            QCOMPARE(ls(w + "/cel").size(), 3);                         // po błędzie nic nie zostaje
+        }
+        QVERIFY(!FileOps::archiveError("x.txt").isEmpty() && !FileOps::archiveError(".zip").isEmpty());
+    }
+
+    void archiveCannotEscape()
+    {
+        put(d + "/a/x", "1");
+        QProcess p; p.setWorkingDirectory(d + "/a");
+        p.start("tar", { "-cPf", d + "/zly.tar", "--transform=s,^x,../../uciekl,", "x" });
+        QVERIFY(p.waitForFinished() && p.exitCode() == 0);
+        FileOps o;
+        o.extract({ d + "/zly.tar" }, d + "/b");
+        wait(o);
+        QVERIFY(!QFile::exists(d + "/uciekl") && !QFile::exists(m_dir.path() + "/uciekl"));
+        QFile::remove(d + "/a/x");
+        QVERIFY(QFile::link(d + "/a", d + "/skok"));                    // dowiązanie na zewnątrz, a potem plik „przez” nie
+        p.start("sh", { "-c", "cd '" + d + "' && mkdir s && ln -s '" + d + "/a' s/l && tar -cf zly2.tar -C s l && mkdir -p t/l && echo z > t/l/wlamanie && tar -rf zly2.tar -C t l/wlamanie" });
+        QVERIFY(p.waitForFinished() && p.exitCode() == 0);
+        o.extract({ d + "/zly2.tar" }, d + "/b");
+        wait(o);
+        QVERIFY(!QFile::exists(d + "/a/wlamanie"));
     }
 
     void unreadableStays()

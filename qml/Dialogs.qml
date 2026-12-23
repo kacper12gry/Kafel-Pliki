@@ -25,6 +25,13 @@ Item {
         show(naming, { title: folder ? "Nowy katalog" : "Nowy plik", name: folder ? "Nowy katalog" : "Nowy plik.txt", dir: folder, accept: "Utwórz",
                        action: (n) => { var e = folder ? FileOps.makeFolder(where, n) : FileOps.makeFile(where, n); if (!e) Folder.selectLater([where.replace(/\/$/, "") + "/" + n]); return e } })
     }
+    function compress(paths) {
+        var where = Folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : Folder.path.split("/").pop() || "Archiwum"
+        show(naming, { title: "Spakuj", name: FileOps.freeArchive(where, base), dir: false, accept: "Spakuj", hint: "Format wynika z końcówki: .zip, .tar.gz, .tar.xz, .tar.zst.",
+                       action: (n) => { var e = FileOps.archiveError(n); if (!e) FileOps.compress(paths, where + "/" + n); return e } })
+    }
+    function unlock(volume, label) { show(password, { volume: volume, label: label }) }
+    function unlockFailed(message) { if (modal.item && modal.item.failed) modal.item.failed(message) }
     function openWith(paths) { show(chooser, { paths: paths, mime: Apps.mimeOf(paths[0]) }) }
     function properties(paths) { Shell.measure(paths); show(props, { paths: paths, info: Shell.details(paths[0]) }) }
     function conflict(info) { clashInfo = info; forAll = false; clash.visible = true; clash.forceActiveFocus() }
@@ -92,6 +99,24 @@ Item {
                 }
             }
             Label { width: parent.width; visible: text !== ""; text: nd.problem; color: Style.danger }
+            Label { width: parent.width; visible: text !== ""; text: d.spec.hint || ""; secondary: true; level: "caption" }
+        }
+    }
+    Component {
+        id: password
+        Dialog {
+            id: pw
+            property string problem: ""
+            property bool waiting: false
+            width: Math.min(460, d.width - 2 * Style.s4)
+            title: "Zaszyfrowany nośnik"; text: "Podaj hasło do „" + d.spec.label + "”."
+            buttons: [{ id: "no", label: "Anuluj" }, { id: "yes", label: "Odblokuj", kind: "accent", enabled: !waiting }]
+            function accept() { if (waiting || secret.text === "") return; waiting = true; problem = ""; Disks.unlock(d.spec.volume, secret.text) }
+            function failed(message) { waiting = false; problem = message; secret.input.selectAll() }
+            onClicked: (id) => { if (id === "yes") accept(); else d.close() }
+            onRejected: d.close()
+            TextField { id: secret; width: parent.width; password: true; onAccepted: pw.accept(); Component.onCompleted: input.forceActiveFocus() }
+            Label { width: parent.width; visible: text !== ""; text: pw.problem; color: Style.danger }
         }
     }
     Component {
@@ -172,6 +197,33 @@ Item {
                     Label { width: 110; text: pr.modelData[0]; secondary: true }
                     Label { id: val; x: 118; width: parent.width - x; text: pr.modelData[1]; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
                 }
+            }
+            // uprawnienia do zmiany – tylko we własnym pliku
+            function change(e) { if (e) win.notify("error", e); d.spec = Object.assign({}, d.spec, { info: Shell.details(d.spec.paths[0]) }) }
+            id: pd
+            Repeater {
+                model: pd.one && d.spec.info.mine ? ["Właściciel", "Grupa", "Inni"] : []
+                Item {
+                    id: ac
+                    required property string modelData
+                    required property int index
+                    readonly property int bits: (d.spec.info.mode >> (6 - 3 * index)) & 7
+                    width: parent.width; height: Style.controlHeight
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: ac.modelData; secondary: true }
+                    Segmented {
+                        x: 118
+                        model: [{ id: 0, label: "Nic" }, { id: 1, label: "Odczyt" }, { id: 2, label: "Zapis" }]
+                        current: ac.bits & 2 ? 2 : ac.bits & 4 ? 1 : 0
+                        onSelected: (level) => pd.change(Shell.setAccess(d.spec.paths[0], ac.index, level))
+                    }
+                }
+            }
+            Item {
+                visible: pd.one && !!d.spec.info.mine && !d.spec.info.isDir
+                width: parent.width; height: Style.controlHeight
+                Label { anchors.verticalCenter: parent.verticalCenter; text: "Można uruchamiać jako program" }
+                Switch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: !!(d.spec.info.mode & 64)
+                         onToggled: pd.change(Shell.setExecutable(d.spec.paths[0], !checked)) }
             }
         }
     }

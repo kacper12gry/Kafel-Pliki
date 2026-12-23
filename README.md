@@ -22,7 +22,9 @@ sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i w
 | Ctrl+C / X / V, Ctrl+Z | kopiuj, wytnij, wklej, cofnij (przeniesienie, zmianę nazwy, wyrzucenie do kosza) |
 | Delete, Shift+Delete | do kosza, na zawsze (z pytaniem) |
 | F2, Ctrl+Shift+N, Alt+Enter | zmień nazwę, nowy katalog, właściwości |
-| Ctrl+1, Ctrl+2, Ctrl+H, Ctrl+N, F5 | siatka, lista, ukryte pliki, nowe okno, odśwież |
+| Ctrl+T / W, Ctrl+Tab, środkowy przycisk | nowa karta, zamknij, następna; środkowy przycisk otwiera katalog w karcie w tle |
+| Ctrl+1, Ctrl+2, Ctrl+plus / minus (kółko) | siatka, lista, wielkość ikon |
+| Ctrl+H, Ctrl+N, F5 | ukryte pliki, nowe okno, odśwież |
 | litery | skok do nazwy |
 
 Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych programów kopiuje; Ctrl zawsze kopiuje.
@@ -31,24 +33,27 @@ Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych program
 
 | Plik | Co robi |
 |---|---|
-| `src/fileops.*` | kopiowanie, przenoszenie, kosz, usuwanie, cofanie – w osobnym wątku; zasady bezpieczeństwa danych na początku nagłówka |
+| `src/fileops.*` | kopiowanie, przenoszenie, kosz, usuwanie, archiwa, cofanie – w osobnym wątku; zasady bezpieczeństwa danych na początku nagłówka |
 | `src/foldermodel.*` | zawartość katalogu, odświeżanie (inotify), sortowanie, filtr, szukanie, zaznaczenie |
 | `src/apps.*` | programy i domyślne programy (`.desktop`, `mimeapps.list`), uruchamianie |
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
 | `src/shell.*` | schowek, teksty, właściwości |
-| `src/images.h` | miniatury |
+| `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
 | `qml/` | okno; `FileView.qml` – mysz, dotyk i klawiatura |
 
 Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i komunikaty po polsku.
 
+Nośniki (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla.
+
+Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
+
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`). `tst_ui` obsługuje prawdziwe okno
-myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty). `scripts/test-drag.sh` – przeciąganie w Kaflu
+myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty), `tst_diskui` – panel nośników na atrapie UDisks2. `scripts/test-drag.sh` – przeciąganie w Kaflu
 na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`).
 
 ## Czego jeszcze nie ma
 
-Kart i dwóch paneli, montowania i wysuwania dysków (robi to zasobnik Kafla), archiwów, miniatur filmów i PDF, udziałów
-sieciowych, zmiany uprawnień, okna wyboru plików dla innych programów (portal). Kosz pokazuje tylko kosz konta: pliki
-wyrzucone z pendrive’a leżą w koszu na nim.
+Dwóch paneli, archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal). Kosz pokazuje tylko
+kosz konta: pliki wyrzucone z pendrive’a leżą w koszu na nim.

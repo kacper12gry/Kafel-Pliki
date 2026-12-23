@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -99,6 +100,11 @@ public:
             }
             break;
         }
+        case Extract:
+            m_title = QStringLiteral("Wypakowywanie");
+            for (const QString &p : m_job.paths) if (!stopped()) extractOne(cleaned(p));
+            break;
+        case Compress: compressAll(); break;
         case Restore:
             m_title = QStringLiteral("Przywracanie z kosza");
             for (const QString &p : m_job.paths) if (!stopped()) restoreOne(p);
@@ -114,7 +120,7 @@ public:
     QList<Moved> moved;
 
 private:
-    bool stopped() const { return q->m_cancel || q->m_quit; }
+    bool stopped() const { return !m_cleaning && (q->m_cancel || q->m_quit); }
     void fail(const QString &path, const QString &reason) { errors << QStringLiteral("%1: %2").arg(nameOf(path), reason); }
 
     void tick(const QString &name, bool now = false)
@@ -392,6 +398,141 @@ private:
         return false;
     }
 
+    // ---------- archiwa ----------
+    // Program bez powłoki i bez terminala (o hasło nie ma jak zapytać). Zwraca "" albo opis błędu.
+    QString tool(const QString &program, const QStringList &args, const QString &dir, int warningCode = 0)
+    {
+        QProcess p;
+        p.setWorkingDirectory(dir);
+        p.setStandardInputFile(QProcess::nullDevice());
+        p.setStandardOutputFile(QProcess::nullDevice());
+        p.setChildProcessModifier([] { ::setsid(); });
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
+        p.setProcessEnvironment(env);
+        p.start(program, args);
+        if (!p.waitForStarted()) return QStringLiteral("brak programu „%1”").arg(program);
+        QByteArray err;
+        while (!p.waitForFinished(150)) {
+            err += p.readAllStandardError();
+            if (err.size() > 65536) err = err.right(8192);
+            tick(m_detail, true);
+            if (p.state() == QProcess::NotRunning) break;
+            if (stopped()) {
+                p.terminate();
+                if (!p.waitForFinished(1500)) { p.kill(); p.waitForFinished(1500); }
+                return QStringLiteral("przerwano");
+            }
+        }
+        err += p.readAllStandardError();
+        if (p.exitStatus() == QProcess::NormalExit && (p.exitCode() == 0 || p.exitCode() == warningCode)) return {};
+        const QString e = QString::fromUtf8(err).trimmed();
+        if (e.contains(QLatin1String("password"), Qt::CaseInsensitive) || e.contains(QLatin1String("encrypted"), Qt::CaseInsensitive))
+            return QStringLiteral("archiwum jest chronione hasłem");
+        return e.isEmpty() ? QStringLiteral("„%1” zakończył się błędem %2").arg(program).arg(p.exitCode()) : e.section(QLatin1Char('\n'), -1).left(200);
+    }
+
+    static QString have(const char *program) { return QStandardPaths::findExecutable(QLatin1String(program)); }
+
+    // tar sam woła program kompresujący; bez niego jego komunikat nic nie mówi
+    static QString missing(const QString &lower)
+    {
+        const char *p = lower.endsWith(QLatin1String("zst")) ? "zstd" : lower.endsWith(QLatin1String("xz")) ? "xz"
+                      : lower.endsWith(QLatin1String("bz2")) ? "bzip2" : lower.endsWith(QLatin1String("gz")) ? "gzip" : nullptr;
+        return p && have(p).isEmpty() ? QStringLiteral("brak programu „%1”").arg(QLatin1String(p)) : QString();
+    }
+
+    void extractOne(const QString &archive)
+    {
+        m_detail = nameOf(archive);
+        tick(m_detail, true);
+        const QString stage = QFile::decodeName(tempName(join(m_job.dir, QStringLiteral("x"))));
+        if (::mkdir(enc(stage).constData(), 0700) != 0) { fail(archive, why(errno)); return; }
+        const QString n = nameOf(archive).toLower();
+        const bool tar = n.contains(QLatin1String(".tar")) || n.endsWith(QLatin1String(".tgz")) || n.endsWith(QLatin1String(".tbz2")) || n.endsWith(QLatin1String(".txz"));
+        QString e;
+        if (tar) e = missing(n);
+        if (tar && e.isEmpty()) e = tool(QStringLiteral("tar"), { QStringLiteral("--force-local"), QStringLiteral("--no-same-owner"), QStringLiteral("-xf"), archive }, stage);
+        else if (tar) {}
+        else if (n.endsWith(QLatin1String(".rar")) && !have("unrar").isEmpty())
+            e = tool(QStringLiteral("unrar"), { QStringLiteral("x"), QStringLiteral("-p-"), QStringLiteral("-y"), QStringLiteral("--"), archive }, stage);
+        else if (!have("7z").isEmpty())                     // 7z zna też nazwy zip w starych kodowaniach
+            e = tool(QStringLiteral("7z"), { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("--"), archive }, stage);
+        else if (!have("7zz").isEmpty())
+            e = tool(QStringLiteral("7zz"), { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("--"), archive }, stage);
+        else if (QFileInfo(archive).suffix().compare(QLatin1String("zip"), Qt::CaseInsensitive) == 0)
+            e = tool(QStringLiteral("unzip"), { QStringLiteral("-q"), QStringLiteral("-o"), archive }, stage, 1);
+        else e = QStringLiteral("do tego archiwum potrzebny jest program 7z");
+
+        int err = 0;
+        const QStringList top = namesIn(stage, &err);
+        if (e.isEmpty() && top.isEmpty()) e = QStringLiteral("archiwum jest puste");
+        if (!e.isEmpty()) {
+            if (!stopped()) fail(archive, e);
+            clean(stage);
+            return;
+        }
+        // jeden element w środku trafia wprost, kilka – do katalogu o nazwie archiwum
+        QString base = nameOf(archive);
+        for (int dot; (dot = int(base.lastIndexOf(QLatin1Char('.')))) > 0;) {
+            const QString ext = base.mid(dot + 1).toLower();
+            base.truncate(dot);
+            if (!base.endsWith(QLatin1String(".tar"), Qt::CaseInsensitive) || ext == QLatin1String("tar")) break;
+        }
+        const bool one = top.size() == 1;
+        const QString from = one ? join(stage, top.first()) : stage;
+        struct stat st;
+        if (stats(from, &st) && S_ISDIR(st.st_mode)) ::chmod(enc(from).constData(), one ? (st.st_mode & 0777) | 0700 : 0755);
+        QString name = one ? top.first() : base;
+        for (int i = 0; i < 50; ++i) {
+            const int k = renameNew(from, join(m_job.dir, name));
+            if (k == 0) { results << join(m_job.dir, name); break; }
+            if (k != EEXIST) { fail(archive, why(k)); break; }
+            name = freeName(m_job.dir, one ? top.first() : base);
+        }
+        if (one || exists(stage)) clean(stage);
+    }
+
+    // sprzątanie po sobie działa także po „Przerwij”
+    void clean(const QString &stage)
+    {
+        const QStringList before = errors;
+        m_cleaning = true;
+        if (exists(stage)) erase(stage);
+        m_cleaning = false;
+        errors = before;
+    }
+
+    void compressAll()
+    {
+        m_title = QStringLiteral("Pakowanie");
+        const QString target = cleaned(m_job.dir), dir = dirOf(target), name = nameOf(target);
+        m_detail = name;
+        tick(m_detail, true);
+        if (const QString e = archiveError(name); !e.isEmpty()) { fail(target, e); return; }
+        QStringList names;
+        const QString from = dirOf(cleaned(m_job.paths.first()));
+        for (const QString &p : m_job.paths) {
+            if (dirOf(cleaned(p)) != from) { fail(p, QStringLiteral("pakować można pliki z jednego katalogu")); return; }
+            names << QStringLiteral("./") + nameOf(cleaned(p));             // nazwa od „-” nie stanie się opcją
+        }
+        const QString lower = name.toLower();
+        // rozszerzenie zostaje: zip i tar rozpoznają po nim format
+        const QString ext = lower.endsWith(QLatin1String(".zip")) ? QStringLiteral(".zip") : lower.mid(lower.lastIndexOf(QLatin1String(".tar")));
+        const QString tmp = QFile::decodeName(tempName(target)) + ext;
+        QString e;
+        if (ext == QLatin1String(".zip")) e = tool(QStringLiteral("zip"), QStringList { QStringLiteral("-r"), QStringLiteral("-y"), QStringLiteral("-q"), tmp } + names, from);
+        else if (e = missing(ext); e.isEmpty()) e = tool(QStringLiteral("tar"), QStringList { QStringLiteral("--force-local"), QStringLiteral("--transform=s,^\\./,,"), QStringLiteral("-caf"), tmp } + names, from);
+        if (!e.isEmpty()) {
+            ::unlink(enc(tmp).constData());
+            if (!stopped()) fail(target, e);
+            return;
+        }
+        const int k = place(enc(tmp), target, false);
+        if (k) fail(target, k == EEXIST ? QStringLiteral("taka nazwa już tu jest") : why(k));
+        else results << target;
+    }
+
     // ---------- kosz ----------
     void trashAll()
     {
@@ -458,11 +599,12 @@ private:
 
     FileOps *q;
     const Job &m_job;
-    QString m_title;
+    QString m_title, m_detail;
     QElapsedTimer m_clock;
     qint64 m_total = 0, m_done = 0;
     int m_filesAnswer = -1, m_foldersAnswer = -1;
     int m_temp = 0;
+    bool m_cleaning = false;
 };
 
 // ================= wątek główny =================
@@ -556,6 +698,24 @@ void FileOps::drop(const QStringList &paths, const QString &dir, bool fromHere, 
     copy(other, dir);
 }
 
+bool FileOps::isArchive(const QString &mime)
+{
+    static const QStringList known {
+        QStringLiteral("application/zip"), QStringLiteral("application/x-tar"), QStringLiteral("application/x-compressed-tar"),
+        QStringLiteral("application/x-bzip-compressed-tar"), QStringLiteral("application/x-bzip2-compressed-tar"), QStringLiteral("application/x-xz-compressed-tar"),
+        QStringLiteral("application/x-zstd-compressed-tar"), QStringLiteral("application/x-lzma-compressed-tar"),
+        QStringLiteral("application/x-7z-compressed"), QStringLiteral("application/vnd.rar"), QStringLiteral("application/x-rar") };
+    return known.contains(mime);
+}
+
+QString FileOps::archiveError(const QString &name)
+{
+    if (const QString e = nameError(name); !e.isEmpty()) return e;
+    for (const char *x : { ".zip", ".tar", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2" })
+        if (name.endsWith(QLatin1String(x), Qt::CaseInsensitive) && name.size() > int(std::strlen(x))) return {};
+    return QStringLiteral("Zakończ nazwę na .zip, .tar.gz, .tar.xz albo .tar.zst.");
+}
+
 QString FileOps::nameError(const QString &name)
 {
     if (name.trimmed().isEmpty()) return QStringLiteral("Podaj nazwę.");
@@ -576,6 +736,12 @@ QString FileOps::freeName(const QString &dir, const QString &name)
         const QString n = QStringLiteral("%1 (%2)%3").arg(name.left(dot)).arg(i).arg(name.mid(dot));
         if (!exists(join(dir, n))) return n;
     }
+}
+
+QString FileOps::freeArchive(const QString &dir, const QString &base)
+{
+    const QString n = base + QStringLiteral(".zip");
+    return exists(join(dir, n)) ? freeName(dir, n) : n;
 }
 
 QString FileOps::rename(const QString &path, const QString &name)

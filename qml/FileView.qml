@@ -8,7 +8,7 @@ FocusScope {
     id: fv
     readonly property bool grid: win.grid
     property alias currentIndex: gv.currentIndex
-    readonly property int columns: grid ? Math.max(1, Math.floor(gv.width / 120)) : 1
+    readonly property int columns: grid ? Math.max(1, Math.floor(gv.width / (win.iconSize + 56))) : 1
     readonly property var cols: {                                   // x kolumn listy
         if (grid) return {}
         var w = gv.width, size = w - 110
@@ -54,7 +54,7 @@ FocusScope {
             var app = one && !one.isDir ? Apps.defaultFor(Apps.mimeOf(one.path)) : {}
             if (app.id) add("Otwórz w: " + app.name, "", () => win.openSelected(), { image: "image://icon/" + app.icon })
             else add("Otwórz", "external", () => win.openSelected())
-            if (one && one.isDir) add("Otwórz w nowym oknie", "external", () => Apps.newWindow(one.path))
+            if (one && one.isDir) { add("Otwórz w nowej karcie", "plus", () => win.newTab(one.path, false)); add("Otwórz w nowym oknie", "external", () => Apps.newWindow(one.path)) }
             else add("Otwórz za pomocą…", "defaults", () => dialogs.openWith(sel))
             if (Folder.search !== "" && one) add("Pokaż w katalogu", "folder", () => win.go(win.parentOf(one.path), one.path))
             line()
@@ -64,6 +64,9 @@ FocusScope {
             add("Kopiuj ścieżkę", "copy", () => Shell.copyText(sel.join("\n")))
             line()
             if (one) add("Zmień nazwę", "edit", () => dialogs.rename(one.path, one.name, one.isDir), { enabled: Folder.writable })
+            var arch = sel.filter(p => FileOps.isArchive(Folder.get(Folder.indexOf(p)).mime))
+            if (arch.length === n) add("Wypakuj tutaj", "download", () => FileOps.extract(sel, Folder.path), { enabled: win.canCreate })
+            add("Spakuj…", "storage", () => dialogs.compress(sel), { enabled: win.canCreate })
             if (one && one.isDir) add("Dodaj do ulubionych", "defaults", () => Places.addBookmark(one.path))
             add("Przenieś do kosza", "trash", () => win.trashSelected(), { enabled: Folder.writable })
             line()
@@ -177,7 +180,7 @@ FocusScope {
         keyNavigationEnabled: false
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: Math.floor(width / fv.columns)
-        cellHeight: fv.grid ? 122 : 32
+        cellHeight: fv.grid ? win.iconSize + 58 : 32
         cacheBuffer: 400
         highlightFollowsCurrentItem: false
         model: Folder
@@ -194,7 +197,7 @@ FocusScope {
             id: mouse
             parent: gv.contentItem
             width: gv.width; height: Math.max(gv.contentHeight, gv.height)
-            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             hoverEnabled: true
             property int hoverIndex: containsMouse ? fv.indexAt(mouseX, mouseY) : -1
             property int pressIndex: -1
@@ -213,7 +216,7 @@ FocusScope {
                 px = m.x; py = m.y
                 banding = false; selectOnRelease = false
                 pressIndex = fv.indexAt(m.x, m.y)
-                if (m.button === Qt.BackButton || m.button === Qt.ForwardButton || touch) return
+                if (m.button === Qt.BackButton || m.button === Qt.ForwardButton || m.button === Qt.MiddleButton || touch) return
                 var item = pressIndex >= 0 ? gv.itemAtIndex(pressIndex) : null, sel = Folder.isSelected(pressIndex)
                 grabbed = !!item && (sel || item.grabs(m.x - item.x, m.y - item.y))
                 if (m.button === Qt.RightButton) {
@@ -245,9 +248,15 @@ FocusScope {
                 banding = false
             }
             onCanceled: banding = false
+            onWheel: (w) => {                   // Ctrl+kółko: wielkość ikon; zwykłe przewija lista
+                w.accepted = !!(w.modifiers & Qt.ControlModifier)
+                if (w.accepted && w.angleDelta.y) { turned += w.angleDelta.y; if (Math.abs(turned) >= 120) { win.zoom(turned > 0 ? 1 : -1); turned = 0 } }
+            }
+            property real turned: 0
             onClicked: (m) => {
                 if (m.button === Qt.BackButton) { win.goBack(); return }
                 if (m.button === Qt.ForwardButton) { win.goForward(); return }
+                if (m.button === Qt.MiddleButton) { var e = Folder.get(pressIndex); if (e.isDir) win.newTab(e.path, true); return }
                 if (m.button === Qt.RightButton) { var p = mapToItem(null, m.x, m.y); fv.contextMenu(p.x, p.y); return }
                 if (touch && pressIndex >= 0) {
                     gv.currentIndex = pressIndex; fv.anchor = pressIndex

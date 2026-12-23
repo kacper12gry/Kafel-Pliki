@@ -1,5 +1,5 @@
 #include "app.h"
-#include "images.h"
+#include "thumbs.h"
 #include "iconprovider.h"       // Kafel-Ui
 #include "icontheme.h"
 
@@ -28,6 +28,8 @@ App::App(const QString &path, const QString &select)
     qmlRegisterSingletonInstance(uri, 1, 0, "Places", &places);
     qmlRegisterSingletonInstance(uri, 1, 0, "FileOps", &ops);
     qmlRegisterSingletonInstance(uri, 1, 0, "Folder", &folder);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Disks", &disks);
+    disks.start(false);             // montowaniem samemu zajmuje się pulpit
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider(QStringLiteral("text-x-generic")));
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
     engine.loadFromModule("KafelPliki", "Main");

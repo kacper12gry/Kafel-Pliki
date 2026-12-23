@@ -30,7 +30,16 @@ Column {
             id: track
             x: Style.s4; y: 36; height: 4; width: parent.width - x - stop.width - 2 * Style.s4
             color: Style.controlPressed
-            Rectangle { height: parent.height; width: parent.width * Math.max(0, FileOps.progress); color: Style.accentInk }
+            clip: true
+            Rectangle {                         // postęp nieznany (archiwa) – wędrujący odcinek
+                id: bit
+                property real run: 0
+                height: parent.height; color: Style.accentInk
+                width: parent.width * (FileOps.progress < 0 ? 0.25 : FileOps.progress)
+                x: FileOps.progress < 0 ? run * (track.width - width) : 0
+                SequentialAnimation on run { running: FileOps.busy && FileOps.progress < 0; loops: Animation.Infinite
+                    NumberAnimation { to: 1; duration: 900 } NumberAnimation { to: 0; duration: 900 } }
+            }
         }
         Button { id: stop; anchors.right: parent.right; anchors.rightMargin: Style.s4; anchors.verticalCenter: parent.verticalCenter; text: "Przerwij"; onClicked: FileOps.cancel() }
     }

@@ -133,8 +133,12 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     case MimeRole: return e.mime;
     case IconRole: return e.icon;
     case ThumbRole:                                     // hex: nazwa z „%”, „#”, „?” nie przejdzie przez adres bez zmian
-        return e.dir || !e.mime.startsWith(QLatin1String("image/")) || e.size == 0 || e.size > (64 << 20) ? QString()
-             : QStringLiteral("image://thumb/%1/%2").arg(QString::fromLatin1(e.path.toUtf8().toHex())).arg(e.time);
+    {
+        const char *kind = e.mime.startsWith(QLatin1String("image/")) && e.size <= (64 << 20) ? "image"
+                         : e.mime.startsWith(QLatin1String("video/")) ? "video" : e.mime == QLatin1String("application/pdf") ? "pdf" : nullptr;
+        return e.dir || !kind || e.size == 0 ? QString()
+             : QStringLiteral("image://thumb/%1/%2/%3").arg(QString::fromLatin1(e.path.toUtf8().toHex())).arg(e.time).arg(QLatin1String(kind));
+    }
     case OriginRole: return e.origin;
     case SelectedRole: return m_selected.contains(e.path);
     }

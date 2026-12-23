@@ -8,12 +8,42 @@ Window {
     width: Math.min(1060, Screen.width - 20); height: Math.min(680, Screen.height - 90)
     minimumWidth: 420; minimumHeight: 300
     visible: true
-    title: Folder.trashTop ? "Kosz" : (Folder.path.split("/").pop() || "/")
+    title: titleOf(Folder.path)
     color: Style.bg
 
     SystemLook {}
 
     property bool grid: true
+    readonly property var iconSizes: [48, 64, 96, 128, 192]
+    property int iconSize: 64
+    function zoom(step) {
+        if (!grid) return
+        iconSize = iconSizes[Math.max(0, Math.min(iconSizes.length - 1, iconSizes.indexOf(iconSize) + step))]
+        Shell.setPref("iconSize", iconSize)
+    }
+    function titleOf(p) { return p === Places.trash ? "Kosz" : p === Places.home ? "Katalog domowy" : p.split("/").pop() || "/" }
+
+    // ---------- karty: bieżąca żyje w Folder/back/forward, pozostałe są tu zapamiętane ----------
+    property var tabs: [{ path: "", back: [], forward: [], item: "" }]
+    property int tab: 0
+    function remember() { var t = tabs.slice(); t[tab] = { path: Folder.path, back: back, forward: forward, item: view.currentPath() }; return t }
+    function recall(i) { var t = tabs[i]; tab = i; back = t.back; forward = t.forward; Folder.clearSelection(); show(t.path, t.item) }
+    function newTab(path, behind) {
+        var t = remember()
+        t.splice(tab + 1, 0, { path: path, back: [], forward: [], item: "" })
+        tabs = t
+        if (!behind) recall(tab + 1)
+    }
+    function switchTab(i) { if (i === tab || i < 0 || i >= tabs.length) return; tabs = remember(); recall(i) }
+    function closeTab(i) {
+        if (tabs.length === 1) { close(); return }
+        var t = remember(), was = tab
+        t.splice(i, 1)
+        if (i !== was) { if (i < was) tab = was - 1; tabs = t; return }
+        tab = Math.min(was, t.length - 1)
+        tabs = t
+        recall(tab)
+    }
     property alias view: view
     property alias dialogs: dialogs
     property alias toolbar: bar
@@ -34,7 +64,10 @@ Window {
     function show(path, item) {
         arriveAt = item
         bar.closeEditors()
-        if (path === Folder.path) Folder.startSearch("")        // powrót z wyników szukania w tym samym katalogu
+        if (path === Folder.path) {
+            if (Folder.search !== "") Folder.startSearch("")        // powrót z wyników szukania w tym samym katalogu
+            else { var i = Folder.indexOf(item); arriveAt = ""; if (i >= 0) { view.setCurrent(i); Folder.select(i) } }
+        }
         else Folder.path = path
         view.forceActiveFocus()
     }
@@ -67,7 +100,7 @@ Window {
         } else openMany(files, dirs)
     }
     function openMany(files, dirs) {
-        for (var d of dirs) Apps.newWindow(d)
+        for (var d of dirs.reverse()) newTab(d, true)
         if (!files.length) return
         var err = Apps.open(files)
         if (!err.length) return
@@ -100,6 +133,8 @@ Window {
 
     Component.onCompleted: {
         width = width; height = height
+        iconSize = Shell.pref("iconSize", 64)
+        if (iconSizes.indexOf(iconSize) < 0) iconSize = 64
         grid = Shell.pref("grid", "true").toString() === "true"
         Folder.showHidden = Shell.pref("hidden", "false").toString() === "true"
         Folder.sortBy(Shell.pref("sortKey", "name"), Shell.pref("sortDescending", "false").toString() === "true")
@@ -142,9 +177,28 @@ Window {
             if (errors.length) dialogs.errors("Nie wszystko się udało", errors)
             else if (kind === 2) win.notify("info", "Przeniesiono do kosza.", true)
             else if (kind === 1 && results.length) win.notify("info", "Przeniesiono " + Shell.countText(results.length, "element", "elementy", "elementów") + ".", true)
+            else if (kind === FileOps.Extract && results.length) win.notify("success", "Wypakowano: " + results.map(r => r.split("/").pop()).join(", "))
+            else if (kind === FileOps.Compress && results.length) win.notify("success", "Utworzono „" + results[0].split("/").pop() + "”.")
             else if (kind === 5 && results.length) win.notify("success", "Przywrócono z kosza.")
         }
         function onConflict(info) { dialogs.conflict(info) }
+    }
+
+    Connections {
+        target: Disks
+        function onOpened(path) { win.go(path) }
+        function onPasswordNeeded(volume, label) { dialogs.unlock(volume, label) }
+        function onUnlocked() { dialogs.close() }
+        function onUnlockFailed(volume, message) { dialogs.unlockFailed(message) }
+        function onWriting(drive, name) { win.notify("info", "Kończę zapis na „" + name + "”. Nie odłączaj go jeszcze.") }
+        function onEjected(name) { win.notify("success", "Można odłączyć „" + name + "”.") }
+        function onFailed(title, message) { dialogs.ask({ title: title, text: message, accept: "Zamknij", only: true, action: () => {} }) }
+    }
+    function eject(drive) {
+        var d = Disks.drive(drive)
+        if (FileOps.busy) { notify("warning", "Trwa operacja na plikach – poczekaj, aż się skończy."); return }
+        for (var v of d.volumes) if (v.path && (Folder.path + "/").startsWith(v.path + "/")) { show(Places.home, ""); break }
+        Disks.eject(drive)
     }
 
     Item {
@@ -153,9 +207,10 @@ Window {
         enabled: !dialogs.open
         Sidebar { id: side; visible: win.width >= 700; width: visible ? 220 : 0; height: parent.height }
         Toolbar { id: bar; x: side.width; width: parent.width - x }
+        TabBar { id: tabBar; x: side.width; y: bar.height; width: parent.width - x }
         FileView {
             id: view
-            x: side.width; y: bar.height
+            x: side.width; y: bar.height + tabBar.height
             width: parent.width - x; height: parent.height - y - status.height
         }
         StatusBar { id: status; x: side.width; width: parent.width - x; anchors.bottom: parent.bottom }
@@ -173,5 +228,11 @@ Window {
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+N"; onActivated: Apps.newWindow(Folder.path) }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+1"; onActivated: win.grid = true }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+2"; onActivated: win.grid = false }
-    Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+T"; onActivated: win.newTab(Folder.path, false) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+Tab"; onActivated: win.switchTab((win.tab + 1) % win.tabs.length) }
+    Shortcut { enabled: !dialogs.open; sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: win.switchTab((win.tab + win.tabs.length - 1) % win.tabs.length) }
+    Shortcut { enabled: !dialogs.open; sequences: ["Ctrl++", "Ctrl+="]; onActivated: win.zoom(1) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+-"; onActivated: win.zoom(-1) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+W"; onActivated: win.closeTab(win.tab) }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: win.close() }
 }
