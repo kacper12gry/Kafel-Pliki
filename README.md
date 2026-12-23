@@ -5,11 +5,11 @@ wygląd i kontrolki to `Kafel.Ui` – ten sam moduł, z którego składają się
 
 ## Budowanie
 
-Kod Kafla musi leżeć obok (`../Kafel`), bo `Kafel.Ui` jest brane prosto z niego (`qml/ui`), bez kopii:
+`Kafel.Ui` pochodzi z repozytorium Kafel-Ui: z katalogu obok (`../Kafel-Ui`, inny: `-DKAFEL_UI_DIR=…`), a gdy go nie ma, CMake
+pobiera je z GitHuba.
 
 ```bash
 scripts/build.sh                                # build-host/ + testy
-KAFEL_DIR=/inna/ścieżka scripts/build.sh
 sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i wpis w menu
 ```
 
@@ -35,17 +35,17 @@ Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych program
 | `src/foldermodel.*` | zawartość katalogu, odświeżanie (inotify), sortowanie, filtr, szukanie, zaznaczenie |
 | `src/apps.*` | programy i domyślne programy (`.desktop`, `mimeapps.list`), uruchamianie |
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
-| `src/shell.*` | wygląd z `~/.config/kafel/system.json`, schowek, teksty, właściwości |
-| `src/images.h` | ikony i miniatury |
+| `src/shell.*` | schowek, teksty, właściwości |
+| `src/images.h` | miniatury |
 | `qml/` | okno; `FileView.qml` – mysz, dotyk i klawiatura |
 
-Komponenty wspólne z Kaflem dopisuje się w Kaflu (`qml/ui`), nie tutaj. Komentarze i komunikaty po polsku.
+Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i komunikaty po polsku.
 
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`). `tst_ui` obsługuje prawdziwe okno
 myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty). `scripts/test-drag.sh` – przeciąganie w Kaflu
-na wirtualnym ekranie (kontener).
+na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`).
 
 ## Czego jeszcze nie ma
 

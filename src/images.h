@@ -1,32 +1,10 @@
 #pragma once
 
-#include <QIcon>
 #include <QImageReader>
 #include <QQuickAsyncImageProvider>
-#include <QQuickImageProvider>
 #include <QThreadPool>
 #include <atomic>
 #include <memory>
-
-// image://icon/<nazwa>,<zapasowa>…?<motyw> – pierwsza, którą ma motyw ikon
-class IconProvider : public QQuickImageProvider
-{
-public:
-    IconProvider() : QQuickImageProvider(QQuickImageProvider::Pixmap) {}
-    QPixmap requestPixmap(const QString &request, QSize *size, const QSize &want) override
-    {
-        const int s = want.width() > 0 ? want.width() : 48;
-        QIcon icon;
-        for (const QString &n : request.section(QLatin1Char('?'), 0, 0).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-            icon = n.startsWith(QLatin1Char('/')) ? QIcon(n) : QIcon::fromTheme(n);
-            if (!icon.isNull()) break;
-        }
-        if (icon.isNull()) icon = QIcon::fromTheme(QStringLiteral("text-x-generic"));
-        const QPixmap pm = icon.pixmap(QSize(s, s), 1.0);
-        if (size) *size = pm.size();
-        return pm;
-    }
-};
 
 // image://thumb/<ścieżka szesnastkowo>/<czas zmiany> – miniatury obrazów, liczone w tle i porzucane po przewinięciu
 class ThumbProvider : public QQuickAsyncImageProvider

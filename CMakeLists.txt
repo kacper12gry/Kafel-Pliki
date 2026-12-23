@@ -7,12 +7,18 @@ include(GNUInstallDirs)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick)
 qt_standard_project_setup(REQUIRES 6.5)
 
-# Komponenty Kafel.Ui prosto z kodu Kafla – jedno źródło, bez kopii w tym repozytorium
-set(KAFEL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Kafel" CACHE PATH "Katalog z kodem Kafla (Kafel.Ui)")
-if(NOT EXISTS "${KAFEL_DIR}/qml/ui/CMakeLists.txt")
-    message(FATAL_ERROR "Brak ${KAFEL_DIR}/qml/ui/CMakeLists.txt. Sklonuj Kafel obok tego projektu albo podaj -DKAFEL_DIR=…")
+# Kafel.Ui: katalog obok (../Kafel-Ui – zmiana komponentu od razu we wszystkich programach), a gdy go nie ma – z GitHuba
+set(KAFEL_UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Kafel-Ui" CACHE PATH "Katalog z kodem Kafel-Ui")
+set(KAFEL_UI_GIT "https://github.com/kacper12gry/Kafel-Ui.git" CACHE STRING "Skąd pobrać Kafel-Ui, gdy nie ma KAFEL_UI_DIR")
+if(EXISTS "${KAFEL_UI_DIR}/CMakeLists.txt")
+    message(STATUS "Kafel-Ui: ${KAFEL_UI_DIR}")
+    add_subdirectory("${KAFEL_UI_DIR}" kafel-ui)
+else()
+    message(STATUS "Kafel-Ui: pobierane z ${KAFEL_UI_GIT}")
+    include(FetchContent)
+    FetchContent_Declare(kafel-ui GIT_REPOSITORY "${KAFEL_UI_GIT}" GIT_TAG main)
+    FetchContent_MakeAvailable(kafel-ui)
 endif()
-add_subdirectory("${KAFEL_DIR}/qml/ui" kafel-ui)
 
 # Wszystko poza main() w bibliotece – ten sam kod uruchamiają testy
 qt_add_library(pliki STATIC)
@@ -39,7 +45,7 @@ qt_add_qml_module(pliki
 )
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
-target_link_libraries(pliki PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
+target_link_libraries(pliki PUBLIC kafelui Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
 
 qt_add_executable(kafel-pliki src/main.cpp)
 target_compile_definitions(kafel-pliki PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")

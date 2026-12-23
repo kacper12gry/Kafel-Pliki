@@ -1,7 +1,5 @@
 #pragma once
 
-#include <QColor>
-#include <QFileSystemWatcher>
 #include <QObject>
 #include <QSettings>
 #include <QStringList>
@@ -11,32 +9,6 @@
 #include <QUrl>
 #include <atomic>
 #include <memory>
-
-// Wygląd z Kafla (~/.config/kafel/system.json, zmiana od razu); poza Kaflem – tryb ciemny systemu.
-class Look : public QObject
-{
-    Q_OBJECT
-    Q_PROPERTY(bool dark READ dark NOTIFY changed)
-    Q_PROPERTY(QColor accent READ accent NOTIFY changed)
-    Q_PROPERTY(QString font READ font NOTIFY changed)
-    Q_PROPERTY(QString icons READ icons NOTIFY changed)        // motyw ikon – w adresie obrazu, żeby zmiana była widoczna od razu
-public:
-    explicit Look(QObject *parent = nullptr);
-    bool dark() const { return m_dark; }
-    QColor accent() const { return m_accent; }
-    QString font() const { return m_font; }
-    QString icons() const { return m_icons; }
-signals:
-    void changed();
-private:
-    void read();
-    QString m_file;
-    QFileSystemWatcher m_watcher;
-    bool m_dark = false;
-    QColor m_accent { QStringLiteral("#4a2a8c") };
-    QString m_font { QStringLiteral("Noto Sans") };
-    QString m_icons;
-};
 
 // Drobiazgi dla QML: schowek z plikami, zapamiętane ustawienia widoku, teksty, właściwości.
 class Shell : public QObject

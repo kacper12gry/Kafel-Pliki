@@ -19,7 +19,6 @@ public:
 
     static void setup();        // nazwa programu i katalogi ikon; po utworzeniu QGuiApplication
 
-    Look look;
     Shell shell;
     Apps apps;
     Places places;

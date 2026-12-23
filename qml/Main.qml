@@ -11,9 +11,7 @@ Window {
     title: Folder.trashTop ? "Kosz" : (Folder.path.split("/").pop() || "/")
     color: Style.bg
 
-    Binding { target: Style; property: "dark"; value: Look.dark }
-    Binding { target: Style; property: "accent"; value: Look.accent }
-    Binding { target: Style; property: "font"; value: Look.font }
+    SystemLook {}
 
     property bool grid: true
     property alias view: view

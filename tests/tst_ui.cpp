@@ -1,5 +1,6 @@
 #include "home.h"
 #include "app.h"
+#include "look.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
@@ -205,7 +206,7 @@ private slots:
     void listDarkAndProperties()
     {
         put(h + "/config/kafel/system.json", "{\"appearance\":{\"scheme\":\"dark\",\"accent\":\"#5c6b20\"}}");
-        QTRY_VERIFY(app->look.dark());
+        QTRY_VERIFY(app->engine.singletonInstance<Look *>("Kafel.Ui", "Look")->dark());
         key(Qt::Key_2, Qt::ControlModifier);
         QTest::qWait(50);
         QTest::mouseClick(w, Qt::LeftButton, {}, cell("Umowa najmu.pdf"));

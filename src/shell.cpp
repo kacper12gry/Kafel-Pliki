@@ -5,67 +5,12 @@
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QIcon>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLocale>
 #include <QMimeData>
 #include <QMimeDatabase>
-#include <QStandardPaths>
-#include <QStyleHints>
 #include <QUrl>
 
 #include <sys/stat.h>
-
-// ---------- wygląd ----------
-
-Look::Look(QObject *parent) : QObject(parent)
-{
-    m_file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kafel/system.json");
-    // plik jest podmieniany przy zapisie, więc pilnujemy też katalogu
-    m_watcher.addPath(QFileInfo(m_file).path());
-    m_watcher.addPath(m_file);
-    const auto again = [this] { read(); if (!m_watcher.files().contains(m_file)) m_watcher.addPath(m_file); };
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, again);
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, again);
-    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Look::read);
-    read();
-}
-
-void Look::read()
-{
-    QFile f(m_file);
-    QJsonObject o;
-    if (f.open(QIODevice::ReadOnly)) {
-        const QJsonDocument d = QJsonDocument::fromJson(f.readAll());
-        if (d.isNull()) return;                                 // w trakcie zapisu – zaraz przyjdzie następne powiadomienie
-        o = d.object();
-    }
-    const QJsonObject a = o.value(QStringLiteral("appearance")).toObject();
-    const QString scheme = a.value(QStringLiteral("scheme")).toString();
-    m_dark = scheme.isEmpty() ? QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark : scheme == QLatin1String("dark");
-    const QColor c(a.value(QStringLiteral("accent")).toString());
-    m_accent = c.isValid() ? c : QColor(QStringLiteral("#4a2a8c"));
-    const QString font = o.value(QStringLiteral("look")).toObject().value(QStringLiteral("font")).toString();
-    m_font = font.isEmpty() ? QStringLiteral("Noto Sans") : font;
-
-    const QString set = a.value(QStringLiteral("iconTheme")).toString();
-    const auto installed = [](const QString &t) {
-        for (const QString &d : QIcon::themeSearchPaths()) if (QFileInfo::exists(d + QLatin1Char('/') + t + QStringLiteral("/index.theme"))) return true;
-        return false;
-    };
-    for (QString t : { set, QIcon::themeName(), QStringLiteral("breeze"), QStringLiteral("Adwaita") }) {
-        if (t.isEmpty() || t == QLatin1String("hicolor") || !installed(t)) continue;
-        // małe ikony Breeze są ciemną kreską – na ciemnym tle potrzebna jest odmiana „-dark” (i z powrotem)
-        const QString plain = t.endsWith(QLatin1String("-dark")) ? t.chopped(5) : t, dark = plain + QStringLiteral("-dark");
-        if (m_dark && installed(dark)) t = dark;
-        else if (!m_dark && installed(plain)) t = plain;
-        if (t != QIcon::themeName()) QIcon::setThemeName(t);
-        m_icons = t;
-        break;
-    }
-    emit changed();
-}
 
 // ---------- schowek ----------
 

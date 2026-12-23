@@ -45,7 +45,7 @@ Item {
         Image {
             anchors.fill: parent
             visible: thumbnail.status !== Image.Ready
-            sourceSize: Qt.size(it.iconSize * Screen.devicePixelRatio, it.iconSize * Screen.devicePixelRatio)
+            sourceSize: Qt.size(it.iconSize, it.iconSize)          // gęstość ekranu dolicza IconProvider
             source: "image://icon/" + it.icon + "?" + Look.icons
         }
         Image {
