@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pliki
+GenericName=Menedżer plików
+Comment=Przeglądanie, kopiowanie i porządkowanie plików
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/kafel-pliki %f
+Icon=system-file-manager
+Categories=System;FileTools;FileManager;
+Keywords=pliki;katalogi;foldery;kosz;pendrive;dysk;
+MimeType=inode/directory;
+StartupWMClass=kafel-pliki

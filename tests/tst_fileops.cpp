@@ -1,0 +1,281 @@
+#include "home.h"
+#include "fileops.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+// Wyłącznie w katalogu tymczasowym (home.h)
+class TestFileOps : public QObject
+{
+    Q_OBJECT
+    QTemporaryDir m_dir { QDir::homePath() + QStringLiteral("/t-XXXXXX") };
+    int m_n = 0;
+    QString d;
+
+    static QStringList ls(const QString &p) { return QDir(p).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDir::Name); }
+    static QStringList wait(FileOps &o, QStringList *results = nullptr)
+    {
+        QSignalSpy s(&o, &FileOps::finished);
+        if (!s.wait(10000)) return { QStringLiteral("nie skończyło się") };
+        if (results) *results = s.at(0).at(1).toStringList();
+        return s.at(0).at(2).toStringList();
+    }
+
+private slots:
+    void init() { d = m_dir.filePath(QString::number(++m_n)); QVERIFY(QDir().mkpath(d + "/a")); QVERIFY(QDir().mkpath(d + "/b")); }
+
+    void copyTree()
+    {
+        put(d + "/a/x/plik ąę.txt", "treść");
+        put(d + "/a/x/pod/duzy", QByteArray(5 << 20, 'z'));
+        put(d + "/a/x/pusty", "");
+        QVERIFY(QFile::link("pod/duzy", d + "/a/x/link"));
+        QVERIFY(QFile::link("/nie/ma", d + "/a/x/martwy"));
+        ::chmod(qPrintable(d + "/a/x/plik ąę.txt"), 0640);
+        const auto when = QFileInfo(d + "/a/x/plik ąę.txt").lastModified();
+        FileOps o;
+        o.copy({ d + "/a/x" }, d + "/b");
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/b/x/plik ąę.txt"), QByteArray("treść"));
+        QCOMPARE(get(d + "/b/x/pod/duzy").size(), 5 << 20);
+        QCOMPARE(QFileInfo(d + "/b/x/pusty").size(), 0);
+        QCOMPARE(QFileInfo(d + "/b/x/link").readSymLink(), QStringLiteral("pod/duzy"));
+        QVERIFY(QFileInfo(d + "/b/x/martwy").isSymLink());
+        struct stat st; ::stat(qPrintable(d + "/b/x/plik ąę.txt"), &st);
+        QCOMPARE(int(st.st_mode & 0777), 0640);
+        QCOMPARE(QFileInfo(d + "/b/x/plik ąę.txt").lastModified(), when);
+        QCOMPARE(ls(d + "/b/x").size(), 5);          // żadnych plików tymczasowych
+        QCOMPARE(ls(d + "/a/x").size(), 5);
+    }
+
+    void copyHere()
+    {
+        put(d + "/a/p.tar.gz", "1");
+        put(d + "/a/.ukryty", "2");
+        FileOps o;
+        QStringList r;
+        o.copy({ d + "/a/p.tar.gz", d + "/a/.ukryty" }, d + "/a");
+        QCOMPARE(wait(o, &r), QStringList());
+        QCOMPARE(r, QStringList({ d + "/a/p (2).tar.gz", d + "/a/.ukryty (2)" }));
+    }
+
+    void conflicts()
+    {
+        for (const auto &n : { "1", "2", "3" }) { put(d + "/a/" + n, "nowy"); put(d + "/b/" + n, "stary"); }
+        FileOps o;
+        int asked = 0;
+        connect(&o, &FileOps::conflict, &o, [&](const QVariantMap &i) {
+            ++asked;
+            QVERIFY(i.value("canReplace").toBool());
+            const QString n = i.value("name").toString();
+            o.answer(n == "1" ? FileOps::Skip : n == "2" ? FileOps::Replace : FileOps::KeepBoth, false);
+        });
+        o.move({ d + "/a/1", d + "/a/2", d + "/a/3" }, d + "/b");
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(asked, 3);
+        QCOMPARE(get(d + "/b/1"), QByteArray("stary"));
+        QCOMPARE(get(d + "/a/1"), QByteArray("nowy"));       // pominięty zostaje w źródle
+        QCOMPARE(get(d + "/b/2"), QByteArray("nowy"));
+        QCOMPARE(get(d + "/b/3"), QByteArray("stary"));
+        QCOMPARE(get(d + "/b/3 (2)"), QByteArray("nowy"));
+        QCOMPARE(ls(d + "/a"), QStringList("1"));
+    }
+
+    void forAllAndMerge()
+    {
+        for (const auto &n : { "k/1", "k/2", "k/nowy" }) put(d + "/a/" + n, "nowy");
+        for (const auto &n : { "k/1", "k/2", "k/inny" }) put(d + "/b/" + n, "stary");
+        FileOps o;
+        int folders = 0, files = 0;
+        connect(&o, &FileOps::conflict, &o, [&](const QVariantMap &i) {
+            if (i.value("bothFolders").toBool()) { ++folders; o.answer(FileOps::Replace, false); }
+            else { ++files; o.answer(FileOps::Skip, true); }
+        });
+        o.move({ d + "/a/k" }, d + "/b");
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(folders, 1);
+        QCOMPARE(files, 1);
+        QCOMPARE(ls(d + "/b/k"), QStringList({ "1", "2", "inny", "nowy" }));
+        QCOMPARE(get(d + "/b/k/1"), QByteArray("stary"));
+        QCOMPARE(ls(d + "/a/k"), QStringList({ "1", "2" }));  // pominięte nie przepadły
+    }
+
+    void fileNeverReplacesFolder()
+    {
+        put(d + "/a/n", "plik");
+        put(d + "/b/n/wazne", "tak");
+        FileOps o;
+        connect(&o, &FileOps::conflict, &o, [&](const QVariantMap &i) { QVERIFY(!i.value("canReplace").toBool()); o.answer(FileOps::Replace, true); });
+        o.copy({ d + "/a/n" }, d + "/b");
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/b/n/wazne"), QByteArray("tak"));
+    }
+
+    void intoItself()
+    {
+        put(d + "/a/x/p", "1");
+        QDir().mkpath(d + "/a/x/w");
+        FileOps o;
+        for (int i = 0; i < 2; ++i) {
+            i ? o.move({ d + "/a/x" }, d + "/a/x/w") : o.copy({ d + "/a/x" }, d + "/a/x/w");
+            QCOMPARE(wait(o).size(), 1);
+        }
+        QCOMPARE(get(d + "/a/x/p"), QByteArray("1"));
+        QVERIFY(ls(d + "/a/x/w").isEmpty());
+    }
+
+    void acrossDisks()
+    {
+        QTemporaryDir other(QStringLiteral("/dev/shm/kafel-pliki-XXXXXX"));
+        struct stat a, b;
+        if (!other.isValid() || ::stat(qPrintable(d), &a) || ::stat(qPrintable(other.path()), &b) || a.st_dev == b.st_dev) QSKIP("brak drugiego systemu plików");
+        put(d + "/a/x/p", "1");
+        put(d + "/a/x/z", "nowy");
+        put(other.path() + "/x/z", "stary");
+        QVERIFY(QFile::link("p", d + "/a/x/l"));
+        FileOps o;
+        connect(&o, &FileOps::conflict, &o, [&](const QVariantMap &i) { o.answer(i.value("bothFolders").toBool() ? FileOps::Replace : FileOps::Skip, true); });
+        o.move({ d + "/a/x" }, other.path());
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(other.path() + "/x/p"), QByteArray("1"));
+        QCOMPARE(get(other.path() + "/x/z"), QByteArray("stary"));
+        QVERIFY(QFileInfo(other.path() + "/x/l").isSymLink());
+        QCOMPARE(ls(d + "/a/x"), QStringList("z"));
+        put(d + "/a/sam", "2");
+        o.move({ d + "/a/sam" }, other.path());
+        QCOMPARE(wait(o), QStringList());
+        QVERIFY(!QFile::exists(d + "/a/sam"));
+        o.undo();
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/a/sam"), QByteArray("2"));
+        QVERIFY(!QFile::exists(other.path() + "/sam"));
+    }
+
+    void removeKeepsLinkTargets()
+    {
+        put(d + "/b/wazne/p", "zostaje");
+        put(d + "/a/x/y/z", "1");
+        QVERIFY(QFile::link(d + "/b/wazne", d + "/a/x/link"));
+        FileOps o;
+        o.remove({ d + "/a/x" });
+        QCOMPARE(wait(o), QStringList());
+        QVERIFY(!QFile::exists(d + "/a/x"));
+        QCOMPARE(get(d + "/b/wazne/p"), QByteArray("zostaje"));
+        QVERIFY(QFile::link(d + "/b/wazne", d + "/a/sam"));
+        o.remove({ d + "/a/sam" });
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/b/wazne/p"), QByteArray("zostaje"));
+    }
+
+    void protectedPaths()
+    {
+        FileOps o;
+        for (const QString &p : { QStringLiteral("/"), QDir::homePath(), QDir::homePath() + "/", d + "/a/../../..", QString("wzgledna") }) {
+            o.remove({ p });
+            QCOMPARE(wait(o).size(), 1);
+            o.trash({ p });
+            QCOMPARE(wait(o).size(), 1);
+        }
+        QVERIFY(QFile::exists(d));
+    }
+
+    void trashRestoreUndo()
+    {
+        put(d + "/a/kosz ą.txt", "1");
+        FileOps o;
+        o.trash({ d + "/a/kosz ą.txt" });
+        QCOMPARE(wait(o), QStringList());
+        QVERIFY(!QFile::exists(d + "/a/kosz ą.txt"));
+        QCOMPARE(ls(FileOps::trashDir() + "/files").size(), 1);
+        QCOMPARE(o.undoText(), QStringLiteral("Cofnij wyrzucenie"));
+        o.undo();
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/a/kosz ą.txt"), QByteArray("1"));
+        QVERIFY(ls(FileOps::trashDir() + "/info").isEmpty());
+
+        o.trash({ d + "/a/kosz ą.txt" });
+        QCOMPARE(wait(o), QStringList());
+        const QString in = FileOps::trashDir() + "/files/" + ls(FileOps::trashDir() + "/files").value(0);
+        put(d + "/a/kosz ą.txt", "zajęte");
+        o.restore({ in });
+        QCOMPARE(wait(o).size(), 1);                                    // zajęte miejsce: nic nie zastąpione
+        QCOMPARE(get(d + "/a/kosz ą.txt"), QByteArray("zajęte"));
+        QVERIFY(QFile::remove(d + "/a/kosz ą.txt"));
+        o.restore({ in });
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/a/kosz ą.txt"), QByteArray("1"));
+
+        for (const bool away : { false, true }) {                       // usunięte z kosza albo przeniesione z niego: bez śladu
+            o.trash({ d + "/a/kosz ą.txt" });
+            wait(o);
+            const QString t = FileOps::trashDir() + "/files/" + ls(FileOps::trashDir() + "/files").value(0);
+            if (away) o.move({ t }, d + "/b"); else o.remove({ t });
+            QCOMPARE(wait(o), QStringList());
+            QVERIFY(ls(FileOps::trashDir() + "/info").isEmpty());
+            put(d + "/a/kosz ą.txt", "1");
+        }
+
+        o.trash({ d + "/a/kosz ą.txt" });
+        wait(o);
+        o.emptyTrash();
+        QCOMPARE(wait(o), QStringList());
+        QVERIFY(ls(FileOps::trashDir() + "/files").isEmpty() && ls(FileOps::trashDir() + "/info").isEmpty());
+    }
+
+    void renameAndCreate()
+    {
+        put(d + "/a/1", "1"); put(d + "/a/2", "2");
+        FileOps o;
+        QVERIFY(!o.rename(d + "/a/1", "2").isEmpty());
+        QCOMPARE(get(d + "/a/2"), QByteArray("2"));
+        QVERIFY(!o.rename(d + "/a/1", "../b/1").isEmpty());
+        QCOMPARE(o.rename(d + "/a/1", "Nowa nazwa"), QString());
+        o.undo();
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(get(d + "/a/1"), QByteArray("1"));
+        QCOMPARE(o.makeFolder(d + "/a", "k"), QString());
+        QVERIFY(!o.makeFolder(d + "/a", "k").isEmpty());
+        QVERIFY(!o.makeFile(d + "/a", "1").isEmpty());
+        QCOMPARE(get(d + "/a/1"), QByteArray("1"));
+    }
+
+    void cancelLeavesNoPart()
+    {
+        for (int i = 0; i < 40; ++i) put(d + "/a/x/" + QString::number(i), QByteArray(3 << 20, char(i)));
+        FileOps o;
+        o.copy({ d + "/a/x" }, d + "/b");
+        QTRY_VERIFY(!ls(d + "/b").isEmpty());
+        o.cancel();
+        wait(o);
+        for (const QString &n : ls(d + "/b/x")) QVERIFY2(!n.endsWith(".part") && QFileInfo(d + "/b/x/" + n).size() == 3 << 20, qPrintable(n));
+        QCOMPARE(ls(d + "/a/x").size(), 40);
+        o.copy({ d + "/a/x/1" }, d + "/b");                             // po przerwaniu następna operacja działa
+        QCOMPARE(wait(o), QStringList());
+    }
+
+    void unreadableStays()
+    {
+        if (::geteuid() == 0) QSKIP("root czyta wszystko");
+        QTemporaryDir other(QStringLiteral("/dev/shm/kafel-pliki-XXXXXX"));
+        put(d + "/a/x/tajne", "1");
+        put(d + "/a/x/jawne", "2");
+        ::chmod(qPrintable(d + "/a/x/tajne"), 0);
+        FileOps o;
+        o.move({ d + "/a/x" }, other.path());
+        const QStringList e = wait(o);
+        struct stat a, b; ::stat(qPrintable(d), &a); ::stat(qPrintable(other.path()), &b);
+        if (a.st_dev == b.st_dev) QSKIP("ten sam system plików");
+        QCOMPARE(e.size(), 1);
+        QCOMPARE(ls(d + "/a/x"), QStringList("tajne"));
+        QCOMPARE(ls(other.path() + "/x"), QStringList("jawne"));
+    }
+};
+
+int main(int argc, char **argv) { TestHome h; QCoreApplication a(argc, argv); TestFileOps t; return QTest::qExec(&t, argc, argv); }
+#include "tst_fileops.moc"
