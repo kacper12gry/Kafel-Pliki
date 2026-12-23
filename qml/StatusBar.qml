@@ -51,16 +51,16 @@ Column {
             x: Style.s4; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - free.width - 3 * Style.s4; wrapMode: Text.NoWrap; elide: Text.ElideRight
             level: "caption"; secondary: true
-            text: Folder.loading && !Folder.count ? (Folder.search !== "" ? "Szukanie…" : "Wczytywanie…")
-                : Folder.selectedCount ? "Zaznaczono " + Folder.selectedCount + " z " + Folder.count + (Folder.selectedSize > 0 ? " (" + Shell.sizeText(Folder.selectedSize) + ")" : "")
-                : Shell.countText(Folder.count, "element", "elementy", "elementów")
-                  + (Folder.search !== "" && Folder.count >= 5000 ? " – pokazuję pierwsze 5000" : Folder.filter === "" && Folder.hiddenCount ? ", ukryte: " + Folder.hiddenCount : "")
+            text: win.folder.loading && !win.folder.count ? (win.folder.search !== "" ? "Szukanie…" : "Wczytywanie…")
+                : win.folder.selectedCount ? "Zaznaczono " + win.folder.selectedCount + " z " + win.folder.count + (win.folder.selectedSize > 0 ? " (" + Shell.sizeText(win.folder.selectedSize) + ")" : "")
+                : Shell.countText(win.folder.count, "element", "elementy", "elementów")
+                  + (win.folder.search !== "" && win.folder.count >= 5000 ? " – pokazuję pierwsze 5000" : win.folder.filter === "" && win.folder.hiddenCount ? ", ukryte: " + win.folder.hiddenCount : "")
         }
         Label {
             id: free
             anchors.right: parent.right; anchors.rightMargin: Style.s4; anchors.verticalCenter: parent.verticalCenter
             level: "caption"; secondary: true; wrapMode: Text.NoWrap
-            text: Folder.freeSpace >= 0 ? "Wolne: " + Shell.sizeText(Folder.freeSpace) : ""
+            text: win.folder.freeSpace >= 0 ? "Wolne: " + Shell.sizeText(win.folder.freeSpace) : ""
         }
     }
 }

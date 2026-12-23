@@ -25,6 +25,6 @@ public:
     Places places;
     Disks disks;
     FileOps ops;
-    FolderModel folder;
+    FolderModel folder, second;     // drugi panel (pusty, gdy schowany)
     QQmlApplicationEngine engine;
 };

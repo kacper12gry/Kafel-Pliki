@@ -11,15 +11,16 @@ Item {
     property alias searchField: search
     readonly property bool narrow: width < 620
 
-    function editPath() { editing = true; path.text = Folder.path; path.input.forceActiveFocus(); path.input.selectAll() }
+    function editPath() { editing = true; path.text = win.folder.path; path.input.forceActiveFocus(); path.input.selectAll() }
     function focusSearch() { search.input.forceActiveFocus(); search.input.selectAll() }
+    function sync() { editing = false; search.text = win.folder.search || win.folder.filter }      // inny panel – inne szukanie
     function closeEditors() { editing = false; search.text = "" }
 
     Row {
         id: nav
         x: Style.s3; anchors.verticalCenter: parent.verticalCenter
-        Button { kind: "subtle"; icon: "arrow-left"; enabled: win.back.length > 0 || Folder.search !== ""; onClicked: win.goBack() }
-        Button { kind: "subtle"; icon: "arrow-right"; enabled: win.forward.length > 0; onClicked: win.goForward() }
+        Button { kind: "subtle"; icon: "arrow-left"; enabled: win.pane.back.length > 0 || win.folder.search !== ""; onClicked: win.goBack() }
+        Button { kind: "subtle"; icon: "arrow-right"; enabled: win.pane.forward.length > 0; onClicked: win.goForward() }
         Button { kind: "subtle"; icon: "arrow-up"; enabled: win.canGoUp; onClicked: win.goUp() }
     }
 
@@ -45,7 +46,7 @@ Item {
                 id: row
                 height: crumbs.height
                 Repeater {
-                    model: Folder.path === "" ? [] : Places.crumbs(Folder.path)
+                    model: win.folder.path === "" ? [] : Places.crumbs(win.folder.path)
                     Row {
                         id: crumb
                         required property var modelData
@@ -59,7 +60,7 @@ Item {
                             Label { id: t; x: Style.s2; width: parent.width - 2 * x; anchors.verticalCenter: parent.verticalCenter
                                     text: crumb.modelData.label; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
                             MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: win.go(crumb.modelData.path) }
-                            DropArea { id: dropHere; anchors.fill: parent; onDropped: (e) => view.dropped(e, crumb.modelData.path === Places.trash ? "trash" : crumb.modelData.path) }
+                            DropArea { id: dropHere; anchors.fill: parent; onDropped: (e) => win.view.dropped(e, crumb.modelData.path === Places.trash ? "trash" : crumb.modelData.path) }
                         }
                     }
                 }
@@ -70,12 +71,12 @@ Item {
             anchors.fill: parent
             visible: bar.editing
             onAccepted: {
-                var p = Places.resolve(text, Folder.path)
+                var p = Places.resolve(text, win.folder.path)
                 bar.editing = false
-                view.forceActiveFocus()
+                win.view.forceActiveFocus()
                 win.go(p)
             }
-            onKeyPressed: (e) => { if (e.key === Qt.Key_Escape) { bar.editing = false; view.forceActiveFocus(); e.accepted = true } }
+            onKeyPressed: (e) => { if (e.key === Qt.Key_Escape) { bar.editing = false; win.view.forceActiveFocus(); e.accepted = true } }
             input.onActiveFocusChanged: if (!input.activeFocus) bar.editing = false
         }
     }
@@ -87,11 +88,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: bar.narrow ? 120 : 210
         placeholder: "Szukaj"
-        onTextChanged: { if (Folder.search !== "" && text !== Folder.search) Folder.startSearch(""); if (Folder.search === "") Folder.filter = text }
-        onAccepted: { if (text.trim() !== "" && !Folder.trash) Folder.startSearch(text); view.forceActiveFocus() }
+        onTextChanged: { if (win.folder.search !== "" && text !== win.folder.search) win.folder.startSearch(""); if (win.folder.search === "") win.folder.filter = text }
+        onAccepted: { if (text.trim() !== "" && !win.folder.trash) win.folder.startSearch(text); win.view.forceActiveFocus() }
         onKeyPressed: (e) => {
-            if (e.key === Qt.Key_Escape) { text = ""; view.forceActiveFocus(); e.accepted = true }
-            else if (e.key === Qt.Key_Down) { view.forceActiveFocus(); e.accepted = true }
+            if (e.key === Qt.Key_Escape) { text = ""; win.view.forceActiveFocus(); e.accepted = true }
+            else if (e.key === Qt.Key_Down) { win.view.forceActiveFocus(); e.accepted = true }
         }
     }
 
@@ -100,24 +101,26 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: Style.s3
         anchors.verticalCenter: parent.verticalCenter
         Button { kind: "subtle"; icon: win.grid ? "view-list" : "view-grid"; onClicked: win.grid = !win.grid }
+        Button { kind: "subtle"; icon: "view-split"; enabled: win.canSplit; onClicked: win.toggleSplit() }
         Button {
             id: more
             kind: "subtle"; icon: "chevron-down"
             onClicked: {
                 var p = more.mapToItem(null, more.width, more.height)
-                var sort = (key, label) => ({ id: key, label: label, checked: Folder.sortKey === key, icon: Folder.sortKey === key ? (Folder.descending ? "arrow-down" : "arrow-up") : undefined,
-                                              run: () => Folder.sortBy(key, Folder.sortKey === key && !Folder.descending) })
+                var sort = (key, label) => ({ id: key, label: label, checked: win.folder.sortKey === key, icon: win.folder.sortKey === key ? (win.folder.descending ? "arrow-down" : "arrow-up") : undefined,
+                                              run: () => win.folder.sortBy(key, win.folder.sortKey === key && !win.folder.descending) })
                 dialogs.menu(p.x - 260, p.y, [
                     { id: "folder", label: "Nowy katalog", icon: "folder-new", enabled: win.canCreate, run: () => dialogs.create(true) },
-                    { id: "tab", label: "Nowa karta", icon: "plus", run: () => win.newTab(Folder.path, false) },
-                    { id: "window", label: "Nowe okno", icon: "external", run: () => Apps.newWindow(Folder.path) },
+                    { id: "tab", label: "Nowa karta", icon: "plus", run: () => win.newTab(win.folder.path, false) },
+                    { id: "window", label: "Nowe okno", icon: "external", run: () => Apps.newWindow(win.folder.path) },
+                    { id: "split", label: "Dwa panele", icon: "view-split", checked: win.split, enabled: win.canSplit, run: () => win.toggleSplit() },
                     { separator: true },
                     { id: "bigger", label: "Większe ikony", icon: "plus", enabled: win.grid, run: () => win.zoom(1) },
                     { id: "smaller", label: "Mniejsze ikony", icon: "minus", enabled: win.grid, run: () => win.zoom(-1) },
                     { separator: true }, { header: true, label: "Sortowanie" },
                     sort("name", "Nazwa"), sort("time", "Data zmiany"), sort("size", "Rozmiar"), sort("type", "Typ"),
                     { separator: true },
-                    { id: "hidden", label: "Pokaż ukryte pliki", checked: Folder.showHidden, run: () => Folder.showHidden = !Folder.showHidden }])
+                    { id: "hidden", label: "Pokaż ukryte pliki", checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }])
             }
         }
     }

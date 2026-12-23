@@ -19,14 +19,14 @@ Item {
     function errors(title, list) {
         ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n…i jeszcze " + (list.length - 8) : ""), accept: "Zamknij", only: true, action: () => {} })
     }
-    function rename(path, name, dir) { show(naming, { title: "Zmień nazwę", name: name, dir: dir, accept: "Zmień", action: (n) => { var e = FileOps.rename(path, n); if (!e) Folder.selectLater([win.parentOf(path).replace(/\/$/, "") + "/" + n]); return e } }) }
+    function rename(path, name, dir) { show(naming, { title: "Zmień nazwę", name: name, dir: dir, accept: "Zmień", action: (n) => { var e = FileOps.rename(path, n); if (!e) win.folder.selectLater([win.parentOf(path).replace(/\/$/, "") + "/" + n]); return e } }) }
     function create(folder) {
-        var where = Folder.path
+        var where = win.folder.path
         show(naming, { title: folder ? "Nowy katalog" : "Nowy plik", name: folder ? "Nowy katalog" : "Nowy plik.txt", dir: folder, accept: "Utwórz",
-                       action: (n) => { var e = folder ? FileOps.makeFolder(where, n) : FileOps.makeFile(where, n); if (!e) Folder.selectLater([where.replace(/\/$/, "") + "/" + n]); return e } })
+                       action: (n) => { var e = folder ? FileOps.makeFolder(where, n) : FileOps.makeFile(where, n); if (!e) win.folder.selectLater([where.replace(/\/$/, "") + "/" + n]); return e } })
     }
     function compress(paths) {
-        var where = Folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : Folder.path.split("/").pop() || "Archiwum"
+        var where = win.folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : win.folder.path.split("/").pop() || "Archiwum"
         show(naming, { title: "Spakuj", name: FileOps.freeArchive(where, base), dir: false, accept: "Spakuj", hint: "Format wynika z końcówki: .zip, .tar.gz, .tar.xz, .tar.zst.",
                        action: (n) => { var e = FileOps.archiveError(n); if (!e) FileOps.compress(paths, where + "/" + n); return e } })
     }
@@ -187,7 +187,7 @@ Item {
                     var i = d.spec.info, r = [["Rozmiar", Shell.measured]]
                     if (one) r = [["Typ", i.type + (i.isDir ? "" : " (" + i.mime + ")")]].concat(r, [["Położenie", i.dir]], i.target ? [["Wskazuje na", i.target]] : [],
                                   [["Zmieniony", Shell.timeText(i.modified)], ["Właściciel", i.owner], ["Uprawnienia", i.rights]])
-                    else r.push(["Położenie", Folder.path])
+                    else r.push(["Położenie", win.folder.path])
                     return r
                 }
                 Item {

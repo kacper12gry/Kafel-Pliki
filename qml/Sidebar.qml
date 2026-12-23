@@ -39,7 +39,7 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 height: 38
                 text: row.modelData.label; icon: row.modelData.icon
-                current: row.modelData.path !== "" && Folder.path === row.modelData.path
+                current: row.modelData.path !== "" && win.folder.path === row.modelData.path
                 width: row.width - (ej.visible ? ej.width : 0)
                 onClicked: side.visit(row.modelData)
                 opacity: row.modelData.kind === "volume" && !row.modelData.mounted ? 0.65 : 1
@@ -71,7 +71,7 @@ Rectangle {
                 id: drop
                 enabled: row.modelData.path !== ""
                 anchors.fill: nav
-                onDropped: (e) => view.dropped(e, row.modelData.kind === "trash" ? "trash" : row.modelData.path)
+                onDropped: (e) => win.view.dropped(e, row.modelData.kind === "trash" ? "trash" : row.modelData.path)
             }
         }
         ScrollBar { flickable: list; parent: side }

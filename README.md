@@ -23,6 +23,8 @@ sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i w
 | Delete, Shift+Delete | do kosza, na zawsze (z pytaniem) |
 | F2, Ctrl+Shift+N, Alt+Enter | zmień nazwę, nowy katalog, właściwości |
 | Ctrl+T / W, Ctrl+Tab, środkowy przycisk | nowa karta, zamknij, następna; środkowy przycisk otwiera katalog w karcie w tle |
+| F3, Tab | dwa panele / jeden, przejście do drugiego |
+| Shift+F5, Shift+F6 | kopiuj / przenieś zaznaczone do drugiego panelu |
 | Ctrl+1, Ctrl+2, Ctrl+plus / minus (kółko) | siatka, lista, wielkość ikon |
 | Ctrl+H, Ctrl+N, F5 | ukryte pliki, nowe okno, odśwież |
 | litery | skok do nazwy |
@@ -39,7 +41,7 @@ Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych program
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
 | `src/shell.*` | schowek, teksty, właściwości |
 | `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
-| `qml/` | okno; `FileView.qml` – mysz, dotyk i klawiatura |
+| `qml/` | okno; `Pane.qml` – panel z historią i kartami (są dwa, `win.pane` to aktywny), `FileView.qml` – mysz, dotyk i klawiatura |
 
 Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i komunikaty po polsku.
 
@@ -55,5 +57,5 @@ na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`).
 
 ## Czego jeszcze nie ma
 
-Dwóch paneli, archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal). Kosz pokazuje tylko
+Archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal). Kosz pokazuje tylko
 kosz konta: pliki wyrzucone z pendrive’a leżą w koszu na nim.

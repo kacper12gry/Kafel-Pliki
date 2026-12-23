@@ -38,6 +38,7 @@ qt_add_qml_module(pliki
         qml/Main.qml
         qml/Sidebar.qml
         qml/TabBar.qml
+        qml/Pane.qml
         qml/Toolbar.qml
         qml/FileView.qml
         qml/FileItem.qml

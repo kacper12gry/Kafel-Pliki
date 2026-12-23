@@ -21,11 +21,16 @@ drag() { printf '%s\n' "down $1 $2" "sleep 0.2" "glide $1 $2 $(($1 + 20)) $(($2 
     echo "sh ls $T/d $T/d/Cel | tr '\n' ' ' > $T/3"; echo "sleep 0.5"
     drag 1000 500 420 120 2-prostokat                                       # puste miejsce: prostokąt zaznaczenia, bez przenoszenia
     echo "shot 3-koniec"
+    # dwa panele: po prawej Cel, f.txt przeciągnięty z lewego w puste miejsce prawego
+    printf '%s\n' "sh echo f > $T/d/f.txt" "sleep 0.5" "key F3" "sleep 1" "click 868 181" "sleep 0.1" "click 868 181" "sleep 1.5"
+    drag 716 181 1000 480 4-dwa-panele
+    echo "sh ls $T/d $T/d/Cel | tr '\n' ' ' > $T/4"; echo "sleep 0.5"; echo "shot 5-koniec"
 } | KAFEL_TEST_SCHEME=light "$KAFEL_DIR/scripts/test-headless.sh" "$OUT" > /dev/null 2>&1
 rc=0
 is() { local got; got="$(sed "s#$T/##g" "$T/$2" 2>/dev/null)"; if [ "$got" = "$3" ]; then echo "OK    $1"; else echo "BŁĄD  $1: $got"; rc=1; fi; }
 is "przeciągnięcie na katalog przenosi"   1 "d: Cel c.txt d.txt e.txt  d/Cel: b.txt "
 is "z Ctrl kopiuje"                       2 "d: Cel c.txt d.txt e.txt  d/Cel: b.txt c.txt "
 is "całe zaznaczenie naraz"               3 "d: Cel c.txt  d/Cel: b.txt c.txt d.txt e.txt "
+is "z panelu do panelu przenosi"        4 "d: Cel c.txt  d/Cel: b.txt c.txt d.txt e.txt f.txt "
 grep -E "TypeError|ReferenceError|Cannot assign|qrc:" "$OUT/clients.log" && { echo "BŁĄD  błędy QML"; rc=1; }
 exit $rc

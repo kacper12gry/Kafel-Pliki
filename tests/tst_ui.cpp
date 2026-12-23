@@ -306,6 +306,96 @@ private slots:
         QTRY_VERIFY(!app->folder.loading());
     }
 
+private:
+    // środek komórki w drugim panelu
+    QPoint cell2(const QString &name)
+    {
+        for (QQuickItem *gv : w->findChildren<QQuickItem *>("files")) {
+            if (qvariant_cast<QObject *>(gv->property("model")) != &app->second) continue;
+            QQuickItem *item = nullptr;
+            QMetaObject::invokeMethod(gv, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, item), Q_ARG(int, app->second.indexOf(app->second.path() + "/" + name)));
+            if (item) return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        }
+        qWarning("brak elementu %s", qPrintable(name));
+        return {};
+    }
+
+private slots:
+    void twoPanes()
+    {
+        const QString a = d + "/Lewy", b = d + "/Prawy";
+        put(a + "/jeden.txt", "1"); put(a + "/dwa.txt", "2"); put(a + "/trzy.txt", "3"); put(b + "/stary.txt");
+        open(a);
+        key(Qt::Key_F3);
+        QTRY_COMPARE(app->second.path(), a);                                                         // nowy panel: to samo miejsce, od razu aktywny
+        open(b);                                                                                     // więc nawigacja dotyczy jego
+        QTRY_COMPARE(app->second.path(), b);
+        QCOMPARE(app->folder.path(), a);
+        QTRY_COMPARE(app->second.count(), 1);
+
+        key(Qt::Key_Tab);                                                                            // lewy
+        QTest::mouseClick(w, Qt::LeftButton, {}, cell("jeden.txt"));
+        shot("20-dwa-panele");
+        key(Qt::Key_F5, Qt::ShiftModifier);
+        QTRY_VERIFY(QFile::exists(b + "/jeden.txt") && QFile::exists(a + "/jeden.txt"));
+        QTRY_COMPARE(app->second.selected(), QStringList(b + "/jeden.txt"));                         // widać, co doszło
+        QTRY_VERIFY(!app->ops.busy());
+        QTest::mouseClick(w, Qt::LeftButton, {}, cell("dwa.txt"));
+        key(Qt::Key_F6, Qt::ShiftModifier);
+        QTRY_VERIFY(QFile::exists(b + "/dwa.txt") && !QFile::exists(a + "/dwa.txt"));
+        QTRY_VERIFY(!app->ops.busy());
+
+        QTRY_VERIFY(app->second.indexOf(b + "/dwa.txt") >= 0);
+        QTest::qWait(50);
+        QTest::mouseClick(w, Qt::LeftButton, {}, cell2("stary.txt"));                                // kliknięcie uaktywnia panel
+        key(Qt::Key_Delete);                                                                         // i tylko w nim działa
+        QTRY_VERIFY(!QFile::exists(b + "/stary.txt"));
+        QTRY_VERIFY(!app->ops.busy());
+        QCOMPARE(app->folder.count(), 2);
+        QTRY_COMPARE(app->second.count(), 2);
+
+        key(Qt::Key_F, Qt::ControlModifier);                                                         // szukanie osobne w każdym panelu
+        type("jed");
+        QCOMPARE(app->second.count(), 1);
+        key(Qt::Key_Down);
+        key(Qt::Key_Tab);
+        QCOMPARE(app->second.filter(), QString("jed"));
+        QCOMPARE(app->folder.filter(), QString());
+        key(Qt::Key_Tab);
+        QCOMPARE(app->second.filter(), QString("jed"));
+        key(Qt::Key_Escape);
+        QCOMPARE(app->second.count(), 2);
+
+        QDir(b).removeRecursively();                                                                 // znikający katalog w nieaktywnym nie zabiera aktywności
+        key(Qt::Key_Tab);
+        QTRY_COMPARE(app->second.path(), d);
+        key(Qt::Key_Backspace);
+        QTRY_COMPARE(app->folder.path(), d);
+
+        key(Qt::Key_1, Qt::ControlModifier);
+        w->resize(600, 620);                                                                         // wąskie okno: dwa panele nadal, bez panelu bocznego
+        QTest::qWait(100);
+        QVERIFY(w->property("both").toBool());
+        shot("21-dwa-waskie");
+        w->resize(430, 620);
+        QTRY_VERIFY(!w->property("both").toBool());
+        w->resize(960, 620);
+        QTRY_VERIFY(w->property("both").toBool());
+
+        key(Qt::Key_W, Qt::ControlModifier);                                                         // ostatnia karta zamyka panel, nie okno
+        QTRY_COMPARE(app->folder.path(), QString());
+        QVERIFY(w->isVisible() && !w->property("split").toBool());
+        key(Qt::Key_F3);                                                                             // lewy = ten, który został
+        QTRY_COMPARE(app->folder.path(), d);
+        key(Qt::Key_F3);                                                                             // zostaje aktywny (nowy)
+        QTRY_COMPARE(app->second.path(), QString());
+        QTRY_VERIFY(!app->folder.loading());
+        QCOMPARE(app->folder.path(), d);
+        QDir(a).removeRecursively();
+        QTRY_COMPARE(app->folder.indexOf(a), -1);
+        QTest::qWait(50);
+    }
+
     void zoomAndThumbnails()
     {
         QTest::mouseMove(w, QPoint(500, 580));

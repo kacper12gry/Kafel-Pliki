@@ -28,6 +28,7 @@ App::App(const QString &path, const QString &select)
     qmlRegisterSingletonInstance(uri, 1, 0, "Places", &places);
     qmlRegisterSingletonInstance(uri, 1, 0, "FileOps", &ops);
     qmlRegisterSingletonInstance(uri, 1, 0, "Folder", &folder);
+    qmlRegisterSingletonInstance(uri, 1, 0, "SecondFolder", &second);
     qmlRegisterSingletonInstance(uri, 1, 0, "Disks", &disks);
     disks.start(false);             // montowaniem samemu zajmuje się pulpit
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider(QStringLiteral("text-x-generic")));

@@ -151,8 +151,23 @@ bool FolderModel::trash() const { return trashTop() || m_path.startsWith(trashFi
 void FolderModel::setPath(const QString &p)
 {
     const QString path = QDir::cleanPath(p);
-    if (path == m_path || !path.startsWith(QLatin1Char('/'))) return;
+    if (path == m_path || (!path.isEmpty() && !path.startsWith(QLatin1Char('/')))) return;
     m_path = path;
+    if (path.isEmpty()) {                                       // schowany panel: koniec czytania i obserwowania
+        if (m_stop) *m_stop = true;
+        m_refresh.stop();
+        if (m_watch >= 0) ::inotify_rm_watch(m_inotify, m_watch);
+        m_watch = -1;
+        m_loading = m_fresh = m_again = m_writable = false;
+        m_free = -1;
+        m_filter.clear(); m_search.clear(); m_later.clear(); m_error.clear();
+        m_all.clear();
+        apply(true);
+        emit pathChanged();
+        emit viewChanged();
+        emit stateChanged();
+        return;
+    }
     if (trashTop()) QDir().mkpath(path);
     m_filter.clear();
     m_search.clear();

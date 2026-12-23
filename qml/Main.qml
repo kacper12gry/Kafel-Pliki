@@ -8,7 +8,7 @@ Window {
     width: Math.min(1060, Screen.width - 20); height: Math.min(680, Screen.height - 90)
     minimumWidth: 420; minimumHeight: 300
     visible: true
-    title: titleOf(Folder.path)
+    title: titleOf(win.folder.path)
     color: Style.bg
 
     SystemLook {}
@@ -23,77 +23,63 @@ Window {
     }
     function titleOf(p) { return p === Places.trash ? "Kosz" : p === Places.home ? "Katalog domowy" : p.split("/").pop() || "/" }
 
-    // ---------- karty: bieżąca żyje w Folder/back/forward, pozostałe są tu zapamiętane ----------
-    property var tabs: [{ path: "", back: [], forward: [], item: "" }]
-    property int tab: 0
-    function remember() { var t = tabs.slice(); t[tab] = { path: Folder.path, back: back, forward: forward, item: view.currentPath() }; return t }
-    function recall(i) { var t = tabs[i]; tab = i; back = t.back; forward = t.forward; Folder.clearSelection(); show(t.path, t.item) }
-    function newTab(path, behind) {
-        var t = remember()
-        t.splice(tab + 1, 0, { path: path, back: [], forward: [], item: "" })
-        tabs = t
-        if (!behind) recall(tab + 1)
+    // ---------- panele ----------
+    property var pane: first                        // aktywny
+    readonly property var other: pane === first ? second : first
+    readonly property var folder: pane.folder
+    readonly property var view: pane.view
+    property var leftPane: first                    // przy podziale nowy panel otwiera się po prawej
+    property bool split: false
+    readonly property bool canSplit: area.width >= 480
+    readonly property bool both: split && canSplit  // w wąskim oknie widać tylko aktywny
+    property real ratio: 0.5
+    property var dragFrom: null                     // katalog, z którego są przeciągane pliki
+
+    function openSplit() {
+        if (split || !canSplit) return
+        leftPane = pane
+        split = true
+        other.folder.showHidden = folder.showHidden
+        other.folder.sortBy(folder.sortKey, folder.descending)
+        other.show(folder.path, "")
+        Shell.setPref("split", true)
     }
-    function switchTab(i) { if (i === tab || i < 0 || i >= tabs.length) return; tabs = remember(); recall(i) }
-    function closeTab(i) {
-        if (tabs.length === 1) { close(); return }
-        var t = remember(), was = tab
-        t.splice(i, 1)
-        if (i !== was) { if (i < was) tab = was - 1; tabs = t; return }
-        tab = Math.min(was, t.length - 1)
-        tabs = t
-        recall(tab)
+    function closePane(p) {
+        if (!split) return
+        var stays = p === first ? second : first
+        split = false
+        stays.activate()
+        p.reset()
+        Shell.setPref("split", false)
     }
-    property alias view: view
+    function toggleSplit() { if (split) closePane(other); else { openSplit(); if (split) other.activate() } }
+    function switchPane() { if (split) other.activate() }
+    readonly property bool canSend: both && folder.selectedCount > 0 && !folder.trash && !other.folder.trash && other.folder.writable && other.folder.path !== folder.path
+    function send(move) {
+        if (!canSend || move && !folder.writable) return
+        if (move) FileOps.move(folder.selected, other.folder.path); else FileOps.copy(folder.selected, other.folder.path)
+    }
+
+    readonly property var tabs: pane.tabs
+    readonly property int tab: pane.tab
+    function newTab(path, behind) { pane.newTab(path, behind) }
+    function go(path, item) { pane.go(path, item) }
+    function goBack() { pane.goBack() }
+    function goForward() { pane.goForward() }
     property alias dialogs: dialogs
     property alias toolbar: bar
-    readonly property bool canCreate: Folder.writable && !Folder.trash && Folder.search === ""
+    readonly property bool canCreate: win.folder.writable && !win.folder.trash && win.folder.search === ""
 
-    // ---------- gdzie jesteśmy ----------
-    property var back: []               // [{ path, item }] – item: na czym się było
-    property var forward: []
-    property string arriveAt: ""        // ten element będzie bieżący po wczytaniu
-
-    function here() { return { path: Folder.path, item: view.currentPath() } }
-    function go(path, item) {
-        if (path === "") return
-        if (path === Folder.path && Folder.search === "") { if (item) Folder.selectLater([item]); return }
-        if (Folder.path !== "") { back = back.concat([here()]); forward = [] }
-        show(path, item || "")
-    }
-    function show(path, item) {
-        arriveAt = item
-        bar.closeEditors()
-        if (path === Folder.path) {
-            if (Folder.search !== "") Folder.startSearch("")        // powrót z wyników szukania w tym samym katalogu
-            else { var i = Folder.indexOf(item); arriveAt = ""; if (i >= 0) { view.setCurrent(i); Folder.select(i) } }
-        }
-        else Folder.path = path
-        view.forceActiveFocus()
-    }
-    function goBack() {
-        if (Folder.search !== "") { bar.closeEditors(); Folder.startSearch(""); return }
-        if (!back.length) return
-        var t = back[back.length - 1]
-        forward = forward.concat([here()]); back = back.slice(0, -1)
-        show(t.path, t.item)
-    }
-    function goForward() {
-        if (!forward.length) return
-        var t = forward[forward.length - 1]
-        back = back.concat([here()]); forward = forward.slice(0, -1)
-        show(t.path, t.item)
-    }
-    readonly property bool canGoUp: Folder.path !== "/" && !Folder.trashTop
+    readonly property bool canGoUp: win.folder.path !== "/" && !win.folder.trashTop
     function parentOf(p) { return p.substring(0, p.lastIndexOf("/")) || "/" }
-    function goUp() { if (canGoUp) go(parentOf(Folder.path), Folder.path) }
+    function goUp() { if (canGoUp) go(parentOf(win.folder.path), win.folder.path) }
 
     // ---------- działania ----------
     function openSelected() {
         var files = [], dirs = []
-        for (var p of Folder.selected) (Folder.get(Folder.indexOf(p)).isDir ? dirs : files).push(p)
+        for (var p of win.folder.selected) (win.folder.get(win.folder.indexOf(p)).isDir ? dirs : files).push(p)
         if (dirs.length === 1 && !files.length) { go(dirs[0]); return }
-        if (Folder.trash && files.length) { notify("warning", "Plik jest w koszu. Najpierw go przywróć."); return }
+        if (win.folder.trash && files.length) { notify("warning", "Plik jest w koszu. Najpierw go przywróć."); return }
         if (files.length + dirs.length > 10) {
             dialogs.ask({ title: "Otworzyć naraz " + Shell.countText(files.length + dirs.length, "element", "elementy", "elementów") + "?",
                           accept: "Otwórz", action: () => win.openMany(files, dirs) })
@@ -107,21 +93,21 @@ Window {
         if (files.length === 1 && !Apps.defaultFor(Apps.mimeOf(files[0])).id) dialogs.openWith(files)
         else dialogs.errors("Nie wszystko się otworzyło", err)
     }
-    function copySelected(cut) { if (!cut || Folder.writable) Shell.setClipboard(Folder.selected, cut) }
+    function copySelected(cut) { if (!cut || win.folder.writable) Shell.setClipboard(win.folder.selected, cut) }
     function paste(dir) {
         var c = Shell.takeClipboard()
         if (!c.paths.length) return
         if (c.cut) FileOps.move(c.paths, dir); else FileOps.copy(c.paths, dir)
     }
     function trashSelected() {
-        if (Folder.trash) deleteSelected()
-        else if (Folder.selectedCount) FileOps.trash(Folder.selected)
+        if (win.folder.trash) deleteSelected()
+        else if (win.folder.selectedCount) FileOps.trash(win.folder.selected)
     }
     function deleteSelected() {
-        var sel = Folder.selected
+        var sel = win.folder.selected
         if (!sel.length) return
         dialogs.ask({ title: "Usunąć na zawsze?", danger: true, accept: "Usuń na zawsze",
-                      text: (sel.length === 1 ? "„" + Folder.get(Folder.indexOf(sel[0])).name + "”" : Shell.countText(sel.length, "element", "elementy", "elementów"))
+                      text: (sel.length === 1 ? "„" + win.folder.get(win.folder.indexOf(sel[0])).name + "”" : Shell.countText(sel.length, "element", "elementy", "elementów"))
                             + " – tego nie da się cofnąć.",
                       action: () => FileOps.remove(sel) })
     }
@@ -136,11 +122,13 @@ Window {
         iconSize = Shell.pref("iconSize", 64)
         if (iconSizes.indexOf(iconSize) < 0) iconSize = 64
         grid = Shell.pref("grid", "true").toString() === "true"
-        Folder.showHidden = Shell.pref("hidden", "false").toString() === "true"
-        Folder.sortBy(Shell.pref("sortKey", "name"), Shell.pref("sortDescending", "false").toString() === "true")
-        Folder.path = Shell.startPath
-        if (Shell.startSelect !== "") Folder.selectLater([Shell.startSelect])
+        win.folder.showHidden = Shell.pref("hidden", "false").toString() === "true"
+        win.folder.sortBy(Shell.pref("sortKey", "name"), Shell.pref("sortDescending", "false").toString() === "true")
+        win.folder.path = Shell.startPath
+        if (Shell.startSelect !== "") win.folder.selectLater([Shell.startSelect])
+        ratio = Number(Shell.pref("ratio", 0.5)) || 0.5
         view.forceActiveFocus()
+        if (Shell.pref("split", "false").toString() === "true") openSplit()
     }
     onGridChanged: Shell.setPref("grid", grid)
     onClosing: (e) => {
@@ -154,26 +142,11 @@ Window {
     function maybeQuit() { if (quitWhenDone && !FileOps.busy) Qt.quit() }
 
     Connections {
-        target: Folder
-        function onLoaded() {
-            var i = win.arriveAt !== "" ? Folder.indexOf(win.arriveAt) : -1
-            win.arriveAt = ""
-            if (i >= 0) { view.setCurrent(i); Folder.select(i) } else if (view.currentIndex < 0) view.setCurrent(0)
-        }
-        function onRevealed(row) { view.setCurrent(row) }
-        function onGone() {                                     // usunięty albo odłączony dysk: najbliższy istniejący wyżej
-            if (Folder.path !== "/") { win.show(Folder.path.startsWith("/run/media/") ? Places.home : win.parentOf(Folder.path), "") }
-        }
-        function onViewChanged() {
-            Shell.setPref("hidden", Folder.showHidden); Shell.setPref("sortKey", Folder.sortKey); Shell.setPref("sortDescending", Folder.descending)
-        }
-    }
-    Connections {
         target: FileOps
         function onFinished(kind, results, errors) {
             win.maybeQuit()
             if (kind === 6) status.dismiss()
-            if (results.length && results.some(r => win.parentOf(r) === Folder.path)) Folder.selectLater(results)
+            for (var p of [first, second]) { var now = p.folder.path; if (now !== "" && results.some(r => win.parentOf(r) === now)) p.folder.selectLater(results) }
             if (errors.length) dialogs.errors("Nie wszystko się udało", errors)
             else if (kind === 2) win.notify("info", "Przeniesiono do kosza.", true)
             else if (kind === 1 && results.length) win.notify("info", "Przeniesiono " + Shell.countText(results.length, "element", "elementy", "elementów") + ".", true)
@@ -197,7 +170,7 @@ Window {
     function eject(drive) {
         var d = Disks.drive(drive)
         if (FileOps.busy) { notify("warning", "Trwa operacja na plikach – poczekaj, aż się skończy."); return }
-        for (var v of d.volumes) if (v.path && (Folder.path + "/").startsWith(v.path + "/")) { show(Places.home, ""); break }
+        for (var p of [first, second]) if (d.volumes.some(v => v.path && (p.folder.path + "/").startsWith(v.path + "/"))) p.show(Places.home, "")
         Disks.eject(drive)
     }
 
@@ -207,11 +180,39 @@ Window {
         enabled: !dialogs.open
         Sidebar { id: side; visible: win.width >= 700; width: visible ? 220 : 0; height: parent.height }
         Toolbar { id: bar; x: side.width; width: parent.width - x }
-        TabBar { id: tabBar; x: side.width; y: bar.height; width: parent.width - x }
-        FileView {
-            id: view
-            x: side.width; y: bar.height + tabBar.height
+        Item {
+            id: area
+            x: side.width; y: bar.height
             width: parent.width - x; height: parent.height - y - status.height
+            readonly property int cut: Math.round(Math.max(200, Math.min(width - 200, width * win.ratio)))
+            Pane {
+                id: first
+                folder: Folder
+                visible: win.both || current
+                x: win.both && win.leftPane !== first ? area.cut + 1 : 0
+                width: !win.both ? area.width : win.leftPane === first ? area.cut : area.width - area.cut - 1
+                height: area.height
+            }
+            Pane {
+                id: second
+                folder: SecondFolder
+                visible: win.both || current
+                x: win.both && win.leftPane !== second ? area.cut + 1 : 0
+                width: !win.both ? area.width : win.leftPane === second ? area.cut : area.width - area.cut - 1
+                height: area.height
+            }
+            Rectangle { visible: win.both; x: area.cut; width: 1; height: area.height; color: divider.pressed || divider.containsMouse ? Style.accent : Style.lineStrong }
+            MouseArea {
+                id: divider
+                visible: win.both
+                x: area.cut - 3; width: 7; height: area.height
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SplitHCursor
+                onPositionChanged: (m) => { if (pressed) win.ratio = Math.max(200, Math.min(area.width - 200, mapToItem(area, m.x, 0).x)) / area.width }
+                onReleased: Shell.setPref("ratio", win.ratio)
+                onDoubleClicked: { win.ratio = 0.5; Shell.setPref("ratio", 0.5) }
+            }
         }
         StatusBar { id: status; x: side.width; width: parent.width - x; anchors.bottom: parent.bottom }
     }
@@ -224,15 +225,18 @@ Window {
     Shortcut { enabled: !dialogs.open; sequence: "Alt+Right"; onActivated: win.goForward() }
     Shortcut { enabled: !dialogs.open; sequence: "Alt+Up"; onActivated: win.goUp() }
     Shortcut { enabled: !dialogs.open; sequence: "Alt+Home"; onActivated: win.go(Places.home) }
-    Shortcut { enabled: !dialogs.open; sequence: "F5"; onActivated: Folder.refresh() }
-    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+N"; onActivated: Apps.newWindow(Folder.path) }
+    Shortcut { enabled: !dialogs.open; sequence: "F5"; onActivated: win.folder.refresh() }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+N"; onActivated: Apps.newWindow(win.folder.path) }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+1"; onActivated: win.grid = true }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+2"; onActivated: win.grid = false }
-    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+T"; onActivated: win.newTab(Folder.path, false) }
-    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+Tab"; onActivated: win.switchTab((win.tab + 1) % win.tabs.length) }
-    Shortcut { enabled: !dialogs.open; sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: win.switchTab((win.tab + win.tabs.length - 1) % win.tabs.length) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+T"; onActivated: win.newTab(win.folder.path, false) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+Tab"; onActivated: win.pane.switchTab((win.tab + 1) % win.tabs.length) }
+    Shortcut { enabled: !dialogs.open; sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: win.pane.switchTab((win.tab + win.tabs.length - 1) % win.tabs.length) }
     Shortcut { enabled: !dialogs.open; sequences: ["Ctrl++", "Ctrl+="]; onActivated: win.zoom(1) }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+-"; onActivated: win.zoom(-1) }
-    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+W"; onActivated: win.closeTab(win.tab) }
+    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+W"; onActivated: win.pane.closeTab(win.tab) }
+    Shortcut { enabled: !dialogs.open; sequence: "F3"; onActivated: win.toggleSplit() }
+    Shortcut { enabled: !dialogs.open; sequence: "Shift+F5"; onActivated: win.send(false) }
+    Shortcut { enabled: !dialogs.open; sequence: "Shift+F6"; onActivated: win.send(true) }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.close() }
 }
