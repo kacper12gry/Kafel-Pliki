@@ -59,6 +59,10 @@ public:
 
     // od razu, bez wątku; zwracają "" albo opis błędu
     Q_INVOKABLE QString rename(const QString &path, const QString &name);
+    // Wiele nazw naraz. rule: { mode: "replace", find, with } albo { mode: "number", base, start }; rozszerzenia zostają.
+    // Wynik: { items: [{ path, was, name, error }], changed, bad }
+    Q_INVOKABLE static QVariantMap plannedNames(const QStringList &paths, const QVariantMap &rule);
+    Q_INVOKABLE QString renameMany(const QStringList &paths, const QStringList &names);      // wszystko albo nic, jedno cofnięcie
     Q_INVOKABLE QString makeFolder(const QString &dir, const QString &name);
     Q_INVOKABLE QString makeFile(const QString &dir, const QString &name);
     Q_INVOKABLE static QString nameError(const QString &name);

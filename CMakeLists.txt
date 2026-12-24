@@ -50,6 +50,7 @@ qt_add_qml_module(pliki
         qml/FileItem.qml
         qml/StatusBar.qml
         qml/ChooserBar.qml
+        qml/Preview.qml
         qml/Dialogs.qml
 )
 # tłumaczenia (Kafel-Ui: src/translator.h, scripts/i18n.py)

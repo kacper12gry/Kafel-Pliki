@@ -27,6 +27,8 @@ Item {
         ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n" + qsTr("…i jeszcze %1").arg(list.length - 8) : ""), accept: qsTr("Zamknij"), only: true, action: () => {} })
     }
     function rename(path, name, dir) { show(naming, { title: qsTr("Zmień nazwę"), name: name, dir: dir, accept: qsTr("Zmień"), action: (n) => { var e = FileOps.rename(path, n); if (!e) win.folder.selectLater([win.parentOf(path).replace(/\/$/, "") + "/" + n]); return e } }) }
+    function renameMany(paths) { show(manyNames, { paths: paths }) }
+    function preview() { if (win.view.currentIndex < 0) return; if (!win.folder.selectedCount) win.folder.select(win.view.currentIndex); show(quickLook, {}) }
     function create(folder) {
         var where = win.folder.path
         show(naming, { title: folder ? qsTr("Nowy katalog") : qsTr("Nowy plik"), name: folder ? qsTr("Nowy katalog") : qsTr("Nowy plik.txt"), dir: folder, accept: qsTr("Utwórz"),
@@ -109,6 +111,66 @@ Item {
             TextField { id: lockWith; objectName: "archivePassword"; visible: !!d.spec.secret; width: parent.width; password: true; placeholder: d.spec.secret || ""; onAccepted: nd.accept(); onTextChanged: nd.problem = "" }
             Label { width: parent.width; visible: text !== ""; text: nd.problem; color: Style.danger }
             Label { width: parent.width; visible: text !== ""; text: d.spec.hint || ""; secondary: true; level: "caption" }
+        }
+    }
+    Component { id: quickLook; Preview { width: d.width - 2 * Style.s5; height: d.height - 2 * Style.s5; onClosed: d.close() } }
+    Component {
+        id: manyNames
+        Dialog {
+            id: mn
+            property bool numbers: false
+            property string problem: ""
+            readonly property var plan: FileOps.plannedNames(d.spec.paths, numbers ? { mode: "number", base: base.text, start: parseInt(start.text) || 0 } : { mode: "replace", find: find.text, with: put.text })
+            width: Math.min(560, d.width - 2 * Style.s4)
+            title: qsTr("Zmień nazwy %n elementu", "", d.spec.paths.length)
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: qsTr("Zmień"), kind: "accent", enabled: plan.changed > 0 && plan.bad === 0 }]
+            function accept() {
+                if (!plan.changed || plan.bad) return
+                var names = plan.items.map(i => i.name)
+                problem = FileOps.renameMany(d.spec.paths, names)
+                if (problem !== "") return
+                win.folder.selectLater(d.spec.paths.map((p, i) => win.parentOf(p).replace(/\/$/, "") + "/" + names[i]))
+                d.close()
+            }
+            onClicked: (id) => { if (id === "yes") accept(); else d.close() }
+            onRejected: d.close()
+            onPlanChanged: problem = ""
+            Row {
+                spacing: Style.s2
+                Button { text: qsTr("Zamień tekst"); checked: !mn.numbers; onClicked: { mn.numbers = false; find.input.forceActiveFocus() } }
+                Button { objectName: "renameNumbers"; text: qsTr("Numeruj"); checked: mn.numbers; onClicked: { mn.numbers = true; base.input.forceActiveFocus() } }
+            }
+            TextField { id: find; visible: !mn.numbers; width: parent.width; placeholder: qsTr("Szukany tekst w nazwie"); onAccepted: mn.accept(); Component.onCompleted: input.forceActiveFocus() }
+            TextField { id: put; objectName: "renameWith"; visible: !mn.numbers; width: parent.width; placeholder: qsTr("Zamień na (puste – usuń)"); onAccepted: mn.accept() }
+            Row {
+                visible: mn.numbers
+                width: parent.width; spacing: Style.s2
+                TextField { id: base; width: parent.width - start.width - Style.s2; placeholder: qsTr("Nazwa, np. Wakacje ##"); onAccepted: mn.accept() }
+                TextField { id: start; width: 90; text: "1"; onAccepted: mn.accept() }
+            }
+            Label { visible: mn.numbers; width: parent.width; level: "caption"; secondary: true; text: qsTr("Znaki # to miejsce numeru. Obok: od którego zacząć. Kolejność jak na liście.") }
+            Rectangle {
+                width: parent.width; height: Math.min(list.contentHeight, 168) + 2
+                color: Style.bg; border.width: 1; border.color: Style.line
+                ListView {
+                    id: list
+                    x: 1; y: 1; width: parent.width - 2; height: parent.height - 2
+                    clip: true; boundsBehavior: Flickable.StopAtBounds
+                    model: mn.plan.items
+                    delegate: Item {
+                        id: line
+                        required property var modelData
+                        readonly property bool same: modelData.was === modelData.name
+                        width: list.width; height: 28
+                        Label { x: Style.s2; width: parent.width / 2 - x - Style.s3; anchors.verticalCenter: parent.verticalCenter; text: line.modelData.was; textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideMiddle; secondary: true }
+                        Icon { x: parent.width / 2 - Style.s2; anchors.verticalCenter: parent.verticalCenter; size: 14; name: "arrow-right"; color: Style.faint }
+                        Label { x: parent.width / 2 + Style.s3; width: parent.width / 2 - Style.s3 - Style.s2; anchors.verticalCenter: parent.verticalCenter; text: line.modelData.name; textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideMiddle
+                                color: line.modelData.error !== "" ? Style.danger : line.same ? Style.subtext : Style.text }
+                    }
+                }
+                ScrollBar { flickable: list; parent: list.parent }
+            }
+            Label { width: parent.width; visible: text !== ""; color: Style.danger; text: mn.problem || (mn.plan.bad ? mn.plan.items.find(i => i.error !== "").error : "") }
         }
     }
     Component {
@@ -253,7 +315,7 @@ Item {
                 Item { id: box; anchors.centerIn: parent; width: 24; height: 24 }
                 MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; onClicked: c.picked() }
             }
-            FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 96; name: "folder/" + lk.symbol + "/" + lk.tint }
+            FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 96; name: "folder/" + (lk.symbol || (d.spec.paths.length === 1 ? Folder.symbolOf(d.spec.paths[0]) : "")) + "/" + lk.tint }
             Label { text: qsTr("Kolor"); secondary: true }
             Flow {
                 width: parent.width

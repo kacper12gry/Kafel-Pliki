@@ -173,6 +173,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     return {};
 }
 
+QString FolderModel::symbolOf(const QString &dir) { return folderSymbols().value(dir); }
 bool FolderModel::trashTop() const { return m_path == trashFiles(); }
 bool FolderModel::trash() const { return !FileOps::trashTopOf(m_path).isEmpty(); }
 

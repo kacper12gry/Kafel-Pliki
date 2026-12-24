@@ -80,6 +80,7 @@ public:
     qint64 selectedSize() const;
 
     Q_INVOKABLE void sortBy(const QString &key, bool descending);
+    Q_INVOKABLE static QString symbolOf(const QString &dir);                 // symbol katalogu o znanym przeznaczeniu albo ""
     // okno wyboru: same katalogi albo pliki pasujące do wzorca („*.png”) lub typu („image/*”); katalogi widać zawsze
     Q_INVOKABLE void setAccept(bool dirsOnly, const QStringList &globs, const QStringList &mimes);
     Q_INVOKABLE void startSearch(const QString &text);      // "" = z powrotem zwykła lista

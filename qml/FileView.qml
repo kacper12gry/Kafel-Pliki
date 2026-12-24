@@ -67,6 +67,7 @@ FocusScope {
             else add(qsTr("Otwórz"), "external", () => win.openSelected())
             if (one && one.isDir) { add(qsTr("Otwórz w nowej karcie"), "plus", () => win.newTab(one.path, false)); add(qsTr("Otwórz w nowym oknie"), "external", () => Apps.newWindow(one.path)) }
             else add(qsTr("Otwórz za pomocą…"), "defaults", () => dialogs.openWith(sel))
+            if (one) add(qsTr("Podgląd"), "search", () => dialogs.preview())
             if (fv.folder.search !== "" && one) add(qsTr("Pokaż w katalogu"), "folder", () => win.go(win.parentOf(one.path), one.path))
             line()
             add(qsTr("Wytnij"), "cut", () => win.copySelected(true), { enabled: fv.folder.writable })
@@ -79,6 +80,7 @@ FocusScope {
             add(qsTr("Kopiuj ścieżkę"), "copy", () => Shell.copyText(sel.join("\n")))
             line()
             if (one) add(qsTr("Zmień nazwę"), "edit", () => dialogs.rename(one.path, one.name, one.isDir), { enabled: fv.folder.writable })
+            else add(qsTr("Zmień nazwy…"), "edit", () => dialogs.renameMany(sel), { enabled: fv.folder.writable })
             var arch = sel.filter(p => FileOps.isArchive(fv.folder.get(fv.folder.indexOf(p)).mime))
             if (arch.length === n) add(qsTr("Wypakuj tutaj"), "download", () => FileOps.extract(sel, fv.folder.path), { enabled: win.canCreate })
             add(qsTr("Spakuj…"), "storage", () => dialogs.compress(sel), { enabled: win.canCreate })
@@ -140,6 +142,7 @@ FocusScope {
         case Qt.Key_Escape: if (fv.folder.search !== "" || fv.folder.filter !== "") { win.toolbar.closeEditors(); fv.folder.startSearch("") } else if (win.choosing) Chooser.cancel(); else fv.folder.clearSelection(); return
         case Qt.Key_F2:
             if (fv.folder.selectedCount === 1 && fv.folder.writable && !fv.folder.trash) { var s = fv.folder.get(fv.folder.indexOf(fv.folder.selected[0])); dialogs.rename(s.path, s.name, s.isDir) }
+            else if (fv.folder.selectedCount > 1 && fv.folder.writable && !fv.folder.trash && !win.choosing) dialogs.renameMany(fv.folder.selected)
             return
         case Qt.Key_Menu: { var p = fv.mapToItem(null, 40, 40); contextMenu(p.x, p.y); return }
         }
@@ -153,6 +156,7 @@ FocusScope {
         case Qt.Key_Space: fv.folder.toggle(i); return
         }
         if (ctrl && shift && e.key === Qt.Key_N) { if (win.canCreate) dialogs.create(true); return }
+        if (!ctrl && !shift && e.key === Qt.Key_Space && typed === "") { dialogs.preview(); return }
         // pisanie początku nazwy
         if (!ctrl && e.text.length && e.text.charCodeAt(0) >= 32 && !(e.key === Qt.Key_Space && typed === "")) {
             typed += e.text

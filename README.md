@@ -21,7 +21,8 @@ sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i w
 | Ctrl+L, Ctrl+F | wpisz ścieżkę, szukaj (pisanie zawęża listę, Enter szuka w podkatalogach) |
 | Ctrl+C / X / V, Ctrl+Z | kopiuj, wytnij, wklej, cofnij (przeniesienie, zmianę nazwy, wyrzucenie do kosza) |
 | Delete, Shift+Delete | do kosza, na zawsze (z pytaniem) |
-| F2, Ctrl+Shift+N, Alt+Enter | zmień nazwę, nowy katalog, właściwości |
+| spacja | szybki podgląd: obraz, PDF, klatka filmu, tekst; strzałki – następny plik |
+| F2, Ctrl+Shift+N, Alt+Enter | zmień nazwę (przy kilku zaznaczonych: zamiana tekstu albo numerowanie), nowy katalog, właściwości |
 | Ctrl+T / W, Ctrl+Tab, środkowy przycisk | nowa karta, zamknij, następna; środkowy przycisk otwiera katalog w karcie w tle |
 | F3, Tab | dwa panele / jeden, przejście do drugiego |
 | Shift+F5, Shift+F6 | kopiuj / przenieś zaznaczone do drugiego panelu |

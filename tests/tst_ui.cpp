@@ -495,6 +495,60 @@ private slots:
         key(Qt::Key_Escape);
     }
 
+    void preview()
+    {
+        put(d + "/Podgląd/a.txt", QByteArray("pierwszy wiersz ąę\n") + QByteArray(200000, 'x'));
+        put(d + "/Podgląd/b.bin", QByteArray("\0\1\2", 3)); QDir().mkpath(d + "/Podgląd/0 kat");
+        QFile::copy(d + "/Zdjęcie 1.png", d + "/Podgląd/c.png");
+        open(d + "/Podgląd");
+        QTRY_COMPARE(app->folder.count(), 4);
+        QTest::qWait(100);
+        QTest::mouseClick(w, Qt::LeftButton, {}, cell("a.txt"));
+        key(Qt::Key_Space);
+        QVERIFY(dialog());
+        const auto at = [&] { return app->folder.selected().value(0).section('/', -1); };
+        QTest::qWait(50);
+        QVERIFY(Shell::sample(d + "/Podgląd/a.txt").value("cut").toBool() && !Shell::sample(d + "/Podgląd/b.bin").value("ok").toBool());
+        QVERIFY(!Shell::sample("/dev/zero").value("ok").toBool());
+        key(Qt::Key_PageDown);
+        QVERIFY(w->findChild<QQuickItem *>("previewText")->property("contentY").toReal() > 0);
+        key(Qt::Key_PageUp);
+        shot("60-podglad-tekst");
+        key(Qt::Key_Right); QCOMPARE(at(), QString("b.bin"));
+        key(Qt::Key_Right); QCOMPARE(at(), QString("c.png"));
+        shot("61-podglad-obraz");
+        key(Qt::Key_Right); QCOMPARE(at(), QString("c.png"));                  // koniec listy
+        key(Qt::Key_Home); QCOMPARE(at(), QString("c.png"));
+        QFile::remove(d + "/Podgląd/c.png");                                    // zniknął w trakcie oglądania
+        QTRY_COMPARE(app->folder.count(), 3);
+        QTest::qWait(100);
+        if (dialog()) key(Qt::Key_Space);
+        QTRY_VERIFY(!dialog());
+        QTest::mouseClick(w, Qt::LeftButton, {}, cell("0 kat"));
+        key(Qt::Key_Space); QVERIFY(dialog());
+        shot("62-podglad-katalog");
+        key(Qt::Key_Return);                                                    // Enter wchodzi
+        QTRY_COMPARE(app->folder.path(), d + "/Podgląd/0 kat");
+        QVERIFY(!dialog());
+        open(d + "/Podgląd");
+        QTRY_COMPARE(app->folder.count(), 3);
+        QTest::qWait(100);
+        app->folder.selectAll();
+        key(Qt::Key_F2);
+        QVERIFY(dialog());
+        pick("renameNumbers");
+        typeText("Lato ##");
+        shot("63-wiele-nazw");
+        key(Qt::Key_Return);
+        QTRY_VERIFY(!dialog() && QFile::exists(d + "/Podgląd/Lato 02.txt") && QFile::exists(d + "/Podgląd/Lato 01"));
+        key(Qt::Key_Z, Qt::ControlModifier);
+        QTRY_VERIFY(QFile::exists(d + "/Podgląd/a.txt") && QFile::exists(d + "/Podgląd/0 kat"));
+        QTRY_VERIFY(!app->ops.busy());
+        open(d);
+        QDir(d + "/Podgląd").removeRecursively();
+        QTest::qWait(300);
+    }
+
     void typeText(const char *s) { for (; *s; ++s) QTest::keyClick(w, *s); }
     void archivePassword()
     {

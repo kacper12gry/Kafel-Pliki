@@ -353,6 +353,40 @@ private slots:
         QVERIFY(!FileOps::archiveError("x.txt").isEmpty() && !FileOps::archiveError(".zip").isEmpty());
     }
 
+    void renameMany()
+    {
+        const auto paths = [&](const QStringList &l) { QStringList r; for (const QString &n : l) r << d + "/n/" + n; return r; };
+        const auto plan = [&](const QStringList &l, const QVariantMap &rule) {
+            QStringList r;
+            for (const QVariant &v : FileOps::plannedNames(paths(l), rule).value("items").toList()) r << v.toMap().value("name").toString() + (v.toMap().value("error").toString().isEmpty() ? "" : "!");
+            return r;
+        };
+        for (const char *n : { "1.txt", "2.txt", "3.txt", "IMG a.JPG", "IMG b.tar.gz", ".ukryty" }) put(d + "/n/" + n, n);
+        QDir().mkpath(d + "/n/v1.IMG");
+        QCOMPARE(plan({ "IMG a.JPG", "IMG b.tar.gz", "v1.IMG" }, { { "mode", "replace" }, { "find", "IMG" }, { "with", "Zdjęcie" } }), QStringList({ "Zdjęcie a.JPG", "Zdjęcie b.tar.gz", "v1.Zdjęcie" }));
+        QCOMPARE(plan({ "1.txt", "2.txt" }, { { "mode", "number" }, { "base", "Wakacje ## b" }, { "start", 9 } }), QStringList({ "Wakacje 09 b.txt", "Wakacje 10 b.txt" }));
+        QCOMPARE(plan({ "1.txt", ".ukryty" }, { { "mode", "number" }, { "base", "x" } }), QStringList({ "x 1.txt", "x 2" }));
+        QCOMPARE(plan({ "1.txt", "2.txt" }, { { "mode", "replace" }, { "find", "1" }, { "with", "2" } }), QStringList({ "2.txt!", "2.txt!" }));       // ta sama nazwa
+        QCOMPARE(plan({ "1.txt" }, { { "mode", "replace" }, { "find", "1" }, { "with", "3" } }), QStringList({ "3.txt!" }));                          // zajęta
+        QCOMPARE(plan({ "1.txt" }, { { "mode", "replace" }, { "find", "1" }, { "with", "" } }), QStringList({ "!" }));                                // pusta
+        QCOMPARE(plan({ "1.txt" }, { { "mode", "replace" }, { "find", "1" }, { "with", "../x" } }), QStringList({ "../x.txt!" }));
+        FileOps o;
+        const auto all = [&] { return get(d + "/n/1.txt") + get(d + "/n/2.txt") + get(d + "/n/3.txt"); };
+        QCOMPARE(o.renameMany(paths({ "1.txt", "2.txt", "3.txt" }), { "2.txt", "3.txt", "4.txt" }), QString());          // łańcuch
+        QVERIFY(!QFile::exists(d + "/n/1.txt") && get(d + "/n/2.txt") == "1.txt" && get(d + "/n/4.txt") == "3.txt");
+        o.undo(); QCOMPARE(wait(o), QStringList());
+        QCOMPARE(all(), QByteArray("1.txt2.txt3.txt"));
+        QCOMPARE(o.renameMany(paths({ "1.txt", "2.txt", "3.txt" }), { "2.txt", "3.txt", "1.txt" }), QString());          // koło
+        QCOMPARE(all(), QByteArray("3.txt1.txt2.txt"));
+        QCOMPARE(ls(d + "/n").size(), 7);                                                                                // nic tymczasowego
+        o.undo(); QCOMPARE(wait(o), QStringList());
+        QCOMPARE(all(), QByteArray("1.txt2.txt3.txt"));
+        QVERIFY(!o.renameMany(paths({ "3.txt", "1.txt" }), { "IMG a.JPG", "nowy.txt" }).isEmpty());                       // zajęte: wszystko zostaje
+        QCOMPARE(all(), QByteArray("1.txt2.txt3.txt"));
+        QCOMPARE(get(d + "/n/IMG a.JPG"), QByteArray("IMG a.JPG"));
+        QCOMPARE(ls(d + "/n").size(), 7);
+    }
+
     void archivePasswords()
     {
         if (QStandardPaths::findExecutable("7z").isEmpty()) QSKIP("brak 7z");

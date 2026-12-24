@@ -287,10 +287,12 @@ private:
         return e;
     }
 
-    QByteArray tempName(const QString &target)
+public:
+    static QByteArray tempName(const QString &target)
     {
         return enc(join(dirOf(target), QStringLiteral(".kafel-%1-%2.part").arg(::getpid()).arg(++m_temp)));
     }
+private:
 
     int copyFile(const QString &src, const struct stat &s, const QString &target, bool replace, bool sync)
     {
@@ -656,7 +658,7 @@ private:
     QElapsedTimer m_clock;
     qint64 m_total = 0, m_done = 0;
     int m_filesAnswer = -1, m_foldersAnswer = -1;
-    int m_temp = 0;
+    static inline std::atomic_int m_temp { 0 };                  // wspólny: nazwy tymczasowe daje też wątek okna
     bool m_cleaning = false;
 };
 
@@ -861,6 +863,101 @@ QString FileOps::freeArchive(const QString &dir, const QString &base)
     return exists(join(dir, n)) ? freeName(dir, n) : n;
 }
 
+// „Plik” → „plik” na dysku nierozróżniającym wielkości liter: to ten sam plik
+static bool sameFile(const QString &from, const QString &to)
+{
+    struct stat a, b;
+    return nameOf(from).compare(nameOf(to), Qt::CaseInsensitive) == 0 && stats(from, &a) && stats(to, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_nlink == 1;
+}
+
+static int renameHere(const QString &from, const QString &to)
+{
+    const int e = renameNew(from, to);
+    if (e != EEXIST || !sameFile(from, to)) return e;
+    return ::rename(enc(from).constData(), enc(to).constData()) == 0 ? 0 : errno;
+}
+
+QVariantMap FileOps::plannedNames(const QStringList &paths, const QVariantMap &rule)
+{
+    const bool number = rule.value(QStringLiteral("mode")).toString() == QLatin1String("number");
+    const QString find = rule.value(QStringLiteral("find")).toString(), with = rule.value(QStringLiteral("with")).toString(), base = rule.value(QStringLiteral("base")).toString();
+    const int start = qMax(0, rule.value(QStringLiteral("start"), 1).toInt());
+    QStringList names;
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString was = nameOf(cleaned(paths.at(i)));
+        int dot = QFileInfo(paths.at(i)).isDir() ? -1 : int(was.lastIndexOf(QLatin1Char('.')));
+        if (dot > 4 && was.left(dot).endsWith(QLatin1String(".tar"))) dot -= 4;
+        if (dot <= 0) dot = int(was.size());
+        QString stem = was.left(dot);
+        if (number) {                                           // „Wakacje ##” → „Wakacje 01”; bez # numer na końcu
+            const qsizetype at = base.indexOf(QLatin1Char('#'));
+            qsizetype n = 0;
+            while (at >= 0 && at + n < base.size() && base.at(at + n) == QLatin1Char('#')) ++n;
+            const QString digits = QString::number(start + i).rightJustified(at >= 0 ? n : QString::number(start + paths.size() - 1).size(), QLatin1Char('0'));
+            stem = base.trimmed().isEmpty() ? digits : at >= 0 ? base.left(at) + digits + base.mid(at + n) : base + QLatin1Char(' ') + digits;
+        } else if (!find.isEmpty()) stem.replace(find, with);
+        names << (stem.isEmpty() ? QString() : stem + was.mid(dot));
+    }
+    QHash<QString, int> used;
+    QSet<QString> sources;
+    for (int i = 0; i < paths.size(); ++i) {
+        ++used[join(dirOf(cleaned(paths.at(i))), names.at(i))];
+        sources.insert(cleaned(paths.at(i)));
+    }
+    QVariantList items;
+    int changed = 0, bad = 0;
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString from = cleaned(paths.at(i)), to = join(dirOf(from), names.at(i));
+        QString e = nameError(names.at(i));
+        if (e.isEmpty() && used.value(to) > 1) e = tl("Kilka plików dostałoby tę samą nazwę.");
+        else if (e.isEmpty() && to != from && !sources.contains(to) && exists(to) && !sameFile(from, to)) e = tl("„%1” już tu jest.").arg(names.at(i));
+        else if (e.isEmpty() && untouchable(from)) e = tl("Tego katalogu nie można zmienić.");
+        changed += to != from;
+        bad += !e.isEmpty();
+        items << QVariantMap { { QStringLiteral("path"), from }, { QStringLiteral("was"), nameOf(from) }, { QStringLiteral("name"), names.at(i) }, { QStringLiteral("error"), e } };
+    }
+    return { { QStringLiteral("items"), items }, { QStringLiteral("changed"), changed }, { QStringLiteral("bad"), bad } };
+}
+
+QString FileOps::renameMany(const QStringList &paths, const QStringList &names)
+{
+    if (paths.size() != names.size()) return tl("Podaj nazwę.");
+    QList<QPair<QString, QString>> left;
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString from = cleaned(paths.at(i));
+        if (const QString e = nameError(names.at(i)); !e.isEmpty()) return e;
+        if (untouchable(from)) return tl("Tego katalogu nie można zmienić.");
+        if (nameOf(from) != names.at(i)) left.append({ from, join(dirOf(from), names.at(i)) });
+    }
+    QList<Moved> steps;
+    QString error;
+    // najpierw to, co ma wolne miejsce (1→2, 2→3: od końca); gdy zostanie samo koło (a↔b), jeden element idzie na chwilę obok
+    while (!left.isEmpty() && error.isEmpty()) {
+        bool any = false;
+        for (qsizetype i = left.size() - 1; i >= 0 && error.isEmpty(); --i) {
+            const auto [from, to] = left.at(i);
+            if (exists(to) && !sameFile(from, to)) continue;
+            if (const int e = renameHere(from, to)) { error = QStringLiteral("%1: %2").arg(nameOf(from), why(e)); break; }
+            steps << Moved { to, from, false };
+            left.removeAt(i);
+            any = true;
+        }
+        if (any || !error.isEmpty() || left.isEmpty()) continue;
+        const bool circle = std::any_of(left.cbegin(), left.cend(), [&](const auto &p) { return p.first == left.first().second; });
+        const QString from = left.first().first, aside = QFile::decodeName(Worker::tempName(from));
+        if (!circle) { error = tl("„%1” już tu jest.").arg(nameOf(left.first().second)); break; }
+        if (const int e = renameNew(from, aside)) { error = QStringLiteral("%1: %2").arg(nameOf(from), why(e)); break; }
+        steps << Moved { aside, from, false };
+        left.first().first = aside;
+    }
+    if (!error.isEmpty()) {
+        for (auto it = steps.crbegin(); it != steps.crend(); ++it) renameHere(it->now, it->was);
+        return error;
+    }
+    pushUndo(tl("Cofnij zmianę nazw"), steps);
+    return {};
+}
+
 QString FileOps::rename(const QString &path, const QString &name)
 {
     if (const QString e = nameError(name); !e.isEmpty()) return e;
@@ -868,12 +965,7 @@ QString FileOps::rename(const QString &path, const QString &name)
     if (untouchable(from)) return tl("Tego katalogu nie można zmienić.");
     if (nameOf(from) == name) return {};
     const QString to = join(dirOf(from), name);
-    int e = renameNew(from, to);
-    struct stat a, b;
-    // „Plik” → „plik” na dysku nierozróżniającym wielkości liter: to ten sam plik
-    if (e == EEXIST && nameOf(from).compare(name, Qt::CaseInsensitive) == 0 && stats(from, &a) && stats(to, &b)
-        && a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_nlink == 1)
-        e = ::rename(enc(from).constData(), enc(to).constData()) == 0 ? 0 : errno;
+    const int e = renameHere(from, to);
     if (e == EEXIST) return tl("„%1” już tu jest.").arg(name);
     if (e) return why(e);
     pushUndo(tl("Cofnij zmianę nazwy"), { { to, from, false } });

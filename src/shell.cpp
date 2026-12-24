@@ -1,4 +1,12 @@
 #include "shell.h"
+#include "network.h"
+#include <QStringDecoder>
+#include <QMimeDatabase>
+#include <QFile>
+#include <algorithm>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "translator.h"
 
 #include <QClipboard>
@@ -100,6 +108,33 @@ QString Shell::timeText(const QDateTime &t)
     if (days == 0) return tl("Dzisiaj, ") + hour;
     if (days == 1) return tl("Wczoraj, ") + hour;
     return l.toString(t.date(), QStringLiteral("d MMM yyyy")) + QStringLiteral(", ") + hour;
+}
+
+QVariantMap Shell::sample(const QString &path)
+{
+    const QVariantMap none { { QStringLiteral("ok"), false } };
+    if (Network::remote(path)) return none;                         // odczyt z serwera zatrzymałby okno
+    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);      // potok nie zawiesi programu
+    if (fd < 0) return none;
+    struct stat st;
+    QByteArray b;
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+        b.resize(64 << 10);
+        const ssize_t n = ::read(fd, b.data(), size_t(b.size()));
+        b.truncate(n > 0 ? n : 0);
+    }
+    ::close(fd);
+    if (b.isEmpty() || b.contains('\0')) return none;
+    const bool cut = st.st_size > b.size();
+    if (cut) for (int i = 0; i < 3 && !b.isEmpty() && (uchar(b.back()) & 0x80); ++i) b.chop(1);         // znak przecięty w połowie
+    QStringDecoder utf8(QStringDecoder::Utf8);
+    QString text = utf8(b);
+    if (utf8.hasError()) {                                          // stare kodowanie albo jednak nie tekst
+        const auto odd = std::count_if(b.cbegin(), b.cend(), [](char c) { return uchar(c) < 32 && c != '\n' && c != '\r' && c != '\t' && c != '\f' && c != 27; });
+        if (odd * 50 > b.size() || !QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).inherits(QStringLiteral("text/plain"))) return none;
+        text = QString::fromLatin1(b);
+    }
+    return { { QStringLiteral("ok"), true }, { QStringLiteral("text"), text }, { QStringLiteral("cut"), cut } };
 }
 
 QVariantMap Shell::details(const QString &path)
