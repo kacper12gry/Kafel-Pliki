@@ -3,6 +3,7 @@
 #include <QAbstractListModel>
 #include <QCollator>
 #include <QDateTime>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSocketNotifier>
 #include <QThreadPool>
@@ -15,6 +16,7 @@ struct Entry {
     QString path;
     QString mime, type;     // typ MIME i jego opis
     QString icon;           // nazwy ikon po przecinku, od najlepszej
+    QString look;           // własna ikona Kafla (Kafel-Ui: fileicons.h)
     QString origin;         // kosz: skąd; wyszukiwanie: podkatalog
     qint64 size = 0;
     qint64 time = 0;
@@ -46,7 +48,7 @@ class FolderModel : public QAbstractListModel
     Q_PROPERTY(qint64 selectedSize READ selectedSize NOTIFY selectionChanged) // same pliki
 public:
     enum Role { NameRole = Qt::UserRole + 1, PathRole, DirRole, LinkRole, BrokenRole, HiddenRole, SizeRole, TimeRole,
-                TypeRole, MimeRole, IconRole, ThumbRole, OriginRole, SelectedRole };
+                TypeRole, MimeRole, IconRole, LookRole, ThumbRole, OriginRole, SelectedRole };
     static constexpr int SearchLimit = 5000;
 
     explicit FolderModel(QObject *parent = nullptr);
@@ -78,6 +80,8 @@ public:
     qint64 selectedSize() const;
 
     Q_INVOKABLE void sortBy(const QString &key, bool descending);
+    // okno wyboru: same katalogi albo pliki pasujące do wzorca („*.png”) lub typu („image/*”); katalogi widać zawsze
+    Q_INVOKABLE void setAccept(bool dirsOnly, const QStringList &globs, const QStringList &mimes);
     Q_INVOKABLE void startSearch(const QString &text);      // "" = z powrotem zwykła lista
     Q_INVOKABLE void refresh();
     Q_INVOKABLE QVariantMap get(int row) const;
@@ -109,6 +113,7 @@ private:
     static Scan scan(const QString &path, const QString &search, const Token &stop);
     void start(bool fresh);
     void apply(bool reset);
+    bool accepts(const Entry &e) const;
     void setSelection(const QSet<QString> &now);
     void watch();
     bool less(const Entry &a, const Entry &b) const;
@@ -119,6 +124,9 @@ private:
     qint64 m_free = -1;
     QList<Entry> m_all, m_rows;
     QSet<QString> m_selected, m_kept, m_later;
+    bool m_dirsOnly = false;
+    QList<QRegularExpression> m_globs;
+    QStringList m_mimes;
     QCollator m_collator;
     QThreadPool m_pool;
     Token m_stop;

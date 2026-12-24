@@ -17,6 +17,7 @@ Item {
     required property var time
     required property string type
     required property string icon
+    required property string look
     required property string thumb
     required property string origin
     required property bool isSelected
@@ -44,10 +45,11 @@ Item {
         width: it.iconSize; height: it.iconSize
         Image {
             anchors.fill: parent
-            visible: thumbnail.status !== Image.Ready
+            visible: !win.ownIcons && thumbnail.status !== Image.Ready
             sourceSize: Qt.size(it.iconSize, it.iconSize)          // gęstość ekranu dolicza IconProvider
-            source: "image://icon/" + it.icon + "?" + Look.icons
+            source: win.ownIcons ? "" : "image://icon/" + it.icon + "?" + Look.icons
         }
+        FileIcon { visible: win.ownIcons && thumbnail.status !== Image.Ready; size: it.iconSize; name: win.ownIcons ? it.look : "" }
         Image {
             id: thumbnail
             anchors.centerIn: parent

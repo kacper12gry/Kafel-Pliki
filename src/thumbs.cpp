@@ -11,7 +11,7 @@
 #include <QUrl>
 #include <memory>
 
-static std::atomic_bool s_quit { false };       // zamykanie programu nie czeka na ffmpeg
+static std::atomic_bool s_quit { false };       // zamykanie programu nie czeka na ffmpeg (jeden dostawca naraz)
 
 namespace {
 class Response : public QQuickImageResponse
@@ -52,6 +52,12 @@ QByteArray output(const QString &program, const QStringList &args, const std::at
     }
     return out + p.readAllStandardOutput();
 }
+}
+
+ThumbProvider::ThumbProvider()
+{
+    s_quit = false;
+    m_pool.setMaxThreadCount(2);
 }
 
 ThumbProvider::~ThumbProvider()

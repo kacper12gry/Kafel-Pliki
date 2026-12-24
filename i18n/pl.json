@@ -28,5 +28,10 @@
   "Przeniesiono %n element.",
   "Przeniesiono %n elementy.",
   "Przeniesiono %n elementów."
+ ],
+ "Wygląd %n katalogu": [
+  "Wygląd %n katalogu",
+  "Wygląd %n katalogów",
+  "Wygląd %n katalogów"
  ]
 }

@@ -76,7 +76,7 @@ Item {
 
     Connections {
         target: pane.folder
-        function onPathChanged() { if (win.split && win.leftPane !== pane && pane.folder.path !== "") Shell.setPref("splitPath", pane.folder.path) }
+        function onPathChanged() { if (win.split && win.leftPane !== pane && pane.folder.path !== "" && !Network.remote(pane.folder.path)) Shell.setPref("splitPath", pane.folder.path) }
         function onLoaded() {
             var i = pane.arriveAt !== "" ? pane.folder.indexOf(pane.arriveAt) : -1
             pane.arriveAt = ""

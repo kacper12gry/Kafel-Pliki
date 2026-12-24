@@ -48,12 +48,14 @@ public:
     Q_INVOKABLE void restore(const QStringList &trashed) { start(Restore, trashed, {}); }
     // archiwa – przez tar, zip/unzip, 7z, unrar. Wypakowanie powstaje w ukrytym katalogu obok i dopiero całe dostaje nazwę.
     Q_INVOKABLE void extract(const QStringList &archives, const QString &dir) { start(Extract, archives, dir); }
-    Q_INVOKABLE void compress(const QStringList &paths, const QString &archive) { start(Compress, paths, archive); }
+    // Hasło idzie do 7z i unrar standardowym wejściem, nigdy w poleceniu – listę procesów widzi każdy.
+    Q_INVOKABLE void compress(const QStringList &paths, const QString &archive, const QString &password = {}) { start(Compress, paths, archive, {}, password); }
     Q_INVOKABLE static bool isArchive(const QString &mime);
-    Q_INVOKABLE static QString archiveError(const QString &name);             // "" – takie archiwum da się utworzyć
+    Q_INVOKABLE static QString archiveError(const QString &name, const QString &password = {});   // "" – takie archiwum da się utworzyć
     Q_INVOKABLE void undo();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void answer(int a, bool forAll);                              // odpowiedź na conflict()
+    Q_INVOKABLE void givePassword(const QString &password);                   // odpowiedź na passwordNeeded(); "" – pomiń archiwum
 
     // od razu, bez wątku; zwracają "" albo opis błędu
     Q_INVOKABLE QString rename(const QString &path, const QString &name);
@@ -73,16 +75,17 @@ signals:
     void undoChanged();
     // { name, dir, bothFolders, canReplace, sourceSize, sourceTime, targetSize, targetTime }
     void conflict(const QVariantMap &info);
+    void passwordNeeded(const QString &archive, bool wrong);                 // wrong: poprzednie nie pasowało
     void finished(int kind, const QStringList &results, const QStringList &errors);
 
 private:
     struct Moved { QString now, was; bool trashed = false; };
     struct UndoStep { QString text; QList<Moved> moved; };
-    struct Job { Kind kind; QStringList paths; QString dir; QList<Moved> undo; };
+    struct Job { Kind kind; QStringList paths; QString dir; QList<Moved> undo; QString password; };
     class Worker;
     friend class Worker;
 
-    void start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo = {});
+    void start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo = {}, const QString &password = {});
     void done(const Job &job, const QStringList &results, const QStringList &errors, const QList<Moved> &moved);
     void pushUndo(const QString &text, const QList<Moved> &moved);
     void report(const QString &title, const QString &detail, double progress);
@@ -99,4 +102,6 @@ private:
     QWaitCondition m_answered;
     int m_answer = -1;
     bool m_forAll = false;
+    bool m_given = false;
+    QString m_password;
 };

@@ -495,6 +495,93 @@ private slots:
         key(Qt::Key_Escape);
     }
 
+    void typeText(const char *s) { for (; *s; ++s) QTest::keyClick(w, *s); }
+    void archivePassword()
+    {
+        if (QStandardPaths::findExecutable("7z").isEmpty()) QSKIP("brak 7z");
+        put(d + "/Sejf/list.txt", "tajne");
+        QQmlExpression e(app->engine.rootContext(), w, "dialogs.compress(['" + d + "/Sejf'])");
+        e.evaluate();
+        QVERIFY(!e.hasError() && dialog());
+        QTest::qWait(50);
+        pick("archivePassword");
+        typeText("abc");
+        shot("15-spakuj-haslo");
+        key(Qt::Key_Return);
+        QTRY_VERIFY(QFile::exists(d + "/Sejf.zip"));
+        QTRY_VERIFY(!dialog());
+        app->ops.extract({ d + "/Sejf.zip" }, d + "/Archiwum");
+        QTRY_VERIFY(dialog());
+        QTest::qWait(50);
+        typeText("zle"); key(Qt::Key_Return);
+        QTest::qWait(400);
+        QTRY_VERIFY(dialog());
+        shot("16-haslo-archiwum");
+        typeText("abc"); key(Qt::Key_Return);
+        QTRY_COMPARE(get(d + "/Archiwum/Sejf/list.txt"), QByteArray("tajne"));
+        QTRY_VERIFY(!dialog() && !app->ops.busy());
+        // inne okno otwarte w chwili pytania: hasło poczeka na swoją kolej
+        QQmlExpression p(app->engine.rootContext(), w, "dialogs.create(true)");
+        p.evaluate();
+        app->ops.extract({ d + "/Sejf.zip" }, d + "/Archiwum");
+        QTest::qWait(500);
+        key(Qt::Key_Escape);
+        QTest::qWait(50);
+        QVERIFY(dialog());
+        key(Qt::Key_Escape);                                            // rezygnacja
+        QTRY_VERIFY(!dialog() && !app->ops.busy());
+        QVERIFY(!QFile::exists(d + "/Archiwum/Sejf (2)"));
+        QDir(d + "/Sejf").removeRecursively(); QDir(d + "/Archiwum/Sejf").removeRecursively(); QFile::remove(d + "/Sejf.zip");
+        QTest::qWait(300);
+    }
+
+    // kliknięcie w pole okna „Wygląd katalogu”
+    void pick(const char *name)
+    {
+        QQuickItem *hit = nullptr;
+        QList<QQuickItem *> todo { w->contentItem() };
+        while (!todo.isEmpty() && !hit) { QQuickItem *i = todo.takeLast(); if (i->objectName() == QLatin1String(name)) hit = i; todo << i->childItems(); }
+        QVERIFY2(hit, name);
+        QTest::mouseClick(w, Qt::LeftButton, {}, hit->mapToScene(QPointF(hit->width() / 2, hit->height() / 2)).toPoint());
+    }
+    void folderLook()
+    {
+        const auto look = [&](const char *n) { return app->folder.get(app->folder.indexOf(d + "/" + QString::fromUtf8(n))).value("look").toString(); };
+        const auto ask = [&](const QString &list) {
+            QQmlExpression e(app->engine.rootContext(), w, "dialogs.look([" + list + "])");
+            e.evaluate();
+            QVERIFY2(!e.hasError(), qPrintable(e.error().toString()));
+            QVERIFY(dialog());
+            QTest::qWait(50);
+        };
+        const QString one = "'" + d + "/Projekt'", two = one + ",'" + d + "/Archiwum'";
+        ask(one);
+        pick("tint:orange"); pick("symbol:briefcase");
+        shot("30-wyglad-katalogu");
+        key(Qt::Key_Return);
+        QTRY_VERIFY(!dialog());
+        QTRY_COMPARE(look("Projekt"), QString("folder/briefcase/orange"));
+        ask(one);                                       // Esc niczego nie zapisuje
+        pick("tint:red");
+        key(Qt::Key_Escape);
+        QTRY_VERIFY(!dialog());
+        QCOMPARE(FolderLook::get(d + "/Projekt"), QString("briefcase/orange"));
+        ask(two);                                       // kilka naraz
+        pick("symbol:"); pick("tint:green");
+        key(Qt::Key_Return);
+        QTRY_COMPARE(look("Archiwum"), QString("folder//green"));
+        QTRY_COMPARE(look("Projekt"), QString("folder//green"));
+        shot("31-kolory");
+        w->setProperty("ownIcons", false);              // motyw ikon systemu
+        shot("32-motyw-systemu");
+        w->setProperty("ownIcons", true);
+        QCOMPARE(app->shell.pref("ownIcons", "").toString(), QString("true"));
+        open(h);                                        // Dokumenty, Pobrane, Obrazy – z symbolami
+        QCOMPARE(app->folder.get(app->folder.indexOf(h + "/Pobrane")).value("look").toString(), QString("folder/download/"));
+        shot("33-katalog-domowy");
+        open(d);
+    }
+
     void folderDisappears()
     {
         QDir().mkpath(d + "/znika/w");

@@ -21,6 +21,7 @@ FocusScope {
     property int dropIndex: -1
     property string typed: ""
 
+    function keep(path) { if (!Network.keepFolder(path)) Places.addBookmark(path) }     // ścieżka udziału zmienia się z każdym logowaniem
     function currentPath() { var e = fv.folder.get(gv.currentIndex); return e.path || "" }
     function setCurrent(i) { gv.currentIndex = Math.min(i, fv.folder.count - 1); anchor = gv.currentIndex; if (i >= 0) gv.positionViewAtIndex(gv.currentIndex, GridView.Contain) }
     function indexAt(x, y) {                                        // współrzędne treści
@@ -33,6 +34,7 @@ FocusScope {
         fv.dropIndex = -1
         var paths = Shell.localPaths(e.urls)
         if (!paths.length) return
+        if (win.choosing) { win.go(win.parentOf(paths[0]), paths[0]); return }       // plik upuszczony z innego okna: pokaż go i zaznacz
         // zawsze „kopia” w protokole: program, z którego przeciągnięto, sam niczego nie usuwa
         e.accept(Qt.CopyAction)
         var own = e.source !== null
@@ -46,7 +48,14 @@ FocusScope {
         var n = fv.folder.selectedCount, sel = fv.folder.selected, items = []
         var add = (label, icon, run, extra) => items.push(Object.assign({ id: label, label: label, icon: icon, run: run }, extra || {}))
         var line = () => items.push({ separator: true })
-        if (fv.folder.trash) {
+        if (win.choosing) {
+            var chosen = n === 1 ? fv.folder.get(fv.folder.indexOf(sel[0])) : null
+            if (chosen && chosen.isDir) add(qsTr("Otwórz"), "folder", () => win.go(chosen.path))
+            add(qsTr("Nowy katalog"), "folder-new", () => dialogs.create(true), { enabled: win.canCreate })
+            if (chosen) add(qsTr("Zmień nazwę"), "edit", () => dialogs.rename(chosen.path, chosen.name, chosen.isDir), { enabled: fv.folder.writable })
+            line()
+            add(qsTr("Właściwości"), "info", () => dialogs.properties(n ? sel : [fv.folder.path]))
+        } else if (fv.folder.trash) {
             if (n) {
                 if (fv.folder.trashTop) add(qsTr("Przywróć"), "undo", () => FileOps.restore(sel))
                 add(qsTr("Usuń na zawsze"), "delete", () => win.deleteSelected(), { danger: true })
@@ -73,7 +82,9 @@ FocusScope {
             var arch = sel.filter(p => FileOps.isArchive(fv.folder.get(fv.folder.indexOf(p)).mime))
             if (arch.length === n) add(qsTr("Wypakuj tutaj"), "download", () => FileOps.extract(sel, fv.folder.path), { enabled: win.canCreate })
             add(qsTr("Spakuj…"), "storage", () => dialogs.compress(sel), { enabled: win.canCreate })
-            if (one && one.isDir) add(qsTr("Dodaj do ulubionych"), "defaults", () => Places.addBookmark(one.path))
+            if (one && one.isDir) add(qsTr("Dodaj do ulubionych"), "defaults", () => fv.keep(one.path))
+            var folders = sel.filter(p => fv.folder.get(fv.folder.indexOf(p)).isDir)
+            if (win.ownIcons && folders.length === n) add(qsTr("Wygląd katalogu…"), "appearance", () => dialogs.look(folders))
             add(qsTr("Przenieś do kosza"), "trash", () => win.trashSelected(), { enabled: fv.folder.writable })
             line()
             add(qsTr("Właściwości"), "info", () => dialogs.properties(sel))
@@ -85,7 +96,7 @@ FocusScope {
             add(qsTr("Zaznacz wszystko"), "check", () => fv.folder.selectAll(), { enabled: fv.folder.count > 0 })
             line()
             add(qsTr("Otwórz terminal tutaj"), "keyboard", () => { var e = Apps.openTerminal(fv.folder.path); if (e) win.notify("error", e) })
-            add(qsTr("Dodaj do ulubionych"), "defaults", () => Places.addBookmark(fv.folder.path))
+            add(qsTr("Dodaj do ulubionych"), "defaults", () => fv.keep(fv.folder.path))
             add(qsTr("Właściwości"), "info", () => dialogs.properties([fv.folder.path]))
         }
         dialogs.menu(x, y, items)
@@ -126,7 +137,7 @@ FocusScope {
         case Qt.Key_Backspace: win.goUp(); return
         case Qt.Key_Tab: if (win.both && !ctrl) win.switchPane(); else e.accepted = false; return    // Shift+Tab: dalej po oknie
         case Qt.Key_Delete: if (shift) win.deleteSelected(); else win.trashSelected(); return
-        case Qt.Key_Escape: if (fv.folder.search !== "" || fv.folder.filter !== "") { win.toolbar.closeEditors(); fv.folder.startSearch("") } else fv.folder.clearSelection(); return
+        case Qt.Key_Escape: if (fv.folder.search !== "" || fv.folder.filter !== "") { win.toolbar.closeEditors(); fv.folder.startSearch("") } else if (win.choosing) Chooser.cancel(); else fv.folder.clearSelection(); return
         case Qt.Key_F2:
             if (fv.folder.selectedCount === 1 && fv.folder.writable && !fv.folder.trash) { var s = fv.folder.get(fv.folder.indexOf(fv.folder.selected[0])); dialogs.rename(s.path, s.name, s.isDir) }
             return

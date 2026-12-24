@@ -79,6 +79,7 @@ Item {
             anchors.fill: parent
             visible: bar.editing
             onAccepted: {
+                if (Network.isAddress(text)) { var address = text; bar.editing = false; win.view.forceActiveFocus(); Network.connectTo(address, "", "", false); return }
                 var p = Places.resolve(text, win.folder.path)
                 bar.editing = false
                 win.view.forceActiveFocus()
@@ -120,18 +121,21 @@ Item {
                 var p = more.mapToItem(null, more.width, more.height)
                 var sort = (key, label) => ({ id: key, label: label, checked: win.folder.sortKey === key, icon: win.folder.sortKey === key ? (win.folder.descending ? "arrow-down" : "arrow-up") : undefined,
                                               run: () => win.folder.sortBy(key, win.folder.sortKey === key && !win.folder.descending) })
-                dialogs.menu(p.x - 260, p.y, [
+                var items = [
                     { id: "folder", label: qsTr("Nowy katalog"), icon: "folder-new", enabled: win.canCreate, run: () => dialogs.create(true) },
                     { id: "tab", label: qsTr("Nowa karta"), icon: "plus", run: () => win.newTab(win.folder.path, false) },
                     { id: "window", label: qsTr("Nowe okno"), icon: "external", run: () => Apps.newWindow(win.folder.path) },
                     { id: "split", label: qsTr("Dwa panele"), icon: "view-split", checked: win.split, enabled: win.canSplit, run: () => win.toggleSplit() },
+                    { id: "server", label: qsTr("Połącz z serwerem…"), icon: "network", run: () => dialogs.server() },
                     { separator: true },
                     { id: "bigger", label: qsTr("Większe ikony"), icon: "plus", enabled: win.grid, run: () => win.zoom(1) },
                     { id: "smaller", label: qsTr("Mniejsze ikony"), icon: "minus", enabled: win.grid, run: () => win.zoom(-1) },
+                    { id: "own", label: qsTr("Ikony Kafla"), checked: win.ownIcons, run: () => win.ownIcons = !win.ownIcons },
                     { separator: true }, { header: true, label: qsTr("Sortowanie") },
                     sort("name", qsTr("Nazwa")), sort("time", qsTr("Data zmiany")), sort("size", qsTr("Rozmiar")), sort("type", qsTr("Typ")),
                     { separator: true },
-                    { id: "hidden", label: qsTr("Pokaż ukryte pliki"), checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }])
+                    { id: "hidden", label: qsTr("Pokaż ukryte pliki"), checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }]
+                dialogs.menu(p.x - 260, p.y, win.choosing ? items.filter(i => ["tab", "window", "split"].indexOf(i.id) < 0) : items)
             }
         }
     }

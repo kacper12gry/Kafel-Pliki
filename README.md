@@ -31,6 +31,33 @@ sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i w
 
 Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych programów kopiuje; Ctrl zawsze kopiuje.
 
+## Archiwa z hasłem
+
+Przy wypakowywaniu zaszyfrowanego archiwum program pyta o hasło; w oknie „Spakuj” można je nadać plikom .zip (AES-256) i .7z (ukrywa też nazwy
+plików). Potrzebny jest `7z`, do .rar `unrar`. Hasło idzie do nich standardowym wejściem, nigdy w poleceniu.
+
+## Udziały sieciowe
+
+Menu widoku → **Połącz z serwerem…** albo adres wpisany w pasku ścieżki: `smb://nas/filmy`, `\\nas\filmy`, `sftp://`, `https://` (WebDAV), `ftp://`,
+`nfs://`. Połączone serwery zostają w panelu bocznym. Montuje je `kio-fuse` (pakiet o tej nazwie, a do SMB i SFTP także `kio-extras`), bez uprawnień
+administratora. Hasło może trafić do portfela systemu, nigdy do ustawień. Na serwerze nie ma kosza – usuwanie jest na zawsze, po pytaniu; miniatury
+tylko dla obrazów do 4 MB. Hasła WebDAV z polskimi literami KIO nie obsługuje. Próba: `scripts/test-network.sh`.
+
+## Okno wyboru plików dla innych programów
+
+„Otwórz” i „Zapisz jako” programów korzystających z portalu (`org.freedesktop.portal.FileChooser`, np. z Flatpaka). `kafel-pliki --portal` to
+usługa D-Bus uruchamiana na żądanie (kończy się po 30 s bez pracy), a każde okno to osobny proces `kafel-pliki --choose` (prośba i odpowiedź: JSON,
+`src/chooser.h`). Zaplecze wybiera `kafel-portals.conf` z Kafla; bez Kafel-Pliki okno daje portal KDE albo GTK. Po instalacji trzeba się zalogować
+od nowa. Okno staje nad programem przez `xdg_foreign` – wymaga przy budowaniu `wayland-client`, `wayland-protocols` i prywatnych nagłówków Qt Gui;
+bez nich jest samodzielne. W oknie wyboru nie da się usuwać, przenosić ani wklejać plików.
+
+## Ikony
+
+Foldery i pliki mają własne ikony, rysowane przez Kafel-Ui (`fileicons.*`): folder w kolorze akcentu z Ustawień, plik w kolorze
+swojego rodzaju z rozszerzeniem na pasku. Menu katalogu → **Wygląd katalogu…** zmienia jego kolor i symbol (także kilku naraz);
+wybór idzie za katalogiem przy zmianie nazwy, przenoszeniu i kopiowaniu, ale nie na dyski FAT i exFAT. Kto woli motyw ikon
+systemu, wyłącza **Ikony Kafla** w menu widoku.
+
 ## Kod
 
 | Plik | Co robi |
@@ -40,6 +67,7 @@ Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych program
 | `src/apps.*` | programy i domyślne programy (`.desktop`, `mimeapps.list`), uruchamianie |
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
 | `src/shell.*` | schowek, teksty, właściwości |
+| `src/folderlook.*` | kolor i symbol katalogu wybrane przez użytkownika (atrybut `user.kafel.folder` samego katalogu) |
 | `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
 | `qml/` | okno; `Pane.qml` – panel z historią i kartami (są dwa, `win.pane` to aktywny), `FileView.qml` – mysz, dotyk i klawiatura |
 
@@ -55,8 +83,9 @@ Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`,
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków
 (`KAFEL_PLIKI_MOUNTINFO`), żeby nie ruszyć prawdziwych koszy. `tst_ui` obsługuje prawdziwe okno
 myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty), `tst_diskui` – panel nośników na atrapie UDisks2. `scripts/test-drag.sh` – przeciąganie w Kaflu
-na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`).
+na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`). `tst_chooser` – okno wyboru plików; `scripts/test-portal.sh` – to samo
+przez prawdziwy xdg-desktop-portal i w prawdziwym Kaflu.
 
 ## Czego jeszcze nie ma
 
-Archiwów z hasłem, udziałów sieciowych, okna wyboru plików dla innych programów (portal).
+Wyszukiwania komputerów w sieci (adres serwera trzeba znać).

@@ -4,7 +4,7 @@ project(kafel-pliki VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(GNUInstallDirs)
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 qt_standard_project_setup(REQUIRES 6.5)
 
 # Kafel.Ui: katalog obok (../Kafel-Ui – zmiana komponentu od razu we wszystkich programach), a gdy go nie ma – z GitHuba
@@ -29,7 +29,13 @@ qt_add_qml_module(pliki
     SOURCES
         src/app.h src/app.cpp
         src/apps.h src/apps.cpp
+        src/chooser.h src/chooser.cpp
+        src/foreign.h src/foreign.cpp
+        src/portal.h src/portal.cpp
+        src/network.h src/network.cpp
+        src/secrets.h src/secrets.cpp
         src/fileops.h src/fileops.cpp
+        src/folderlook.h src/folderlook.cpp
         src/foldermodel.h src/foldermodel.cpp
         src/thumbs.h src/thumbs.cpp
         src/places.h src/places.cpp
@@ -43,13 +49,39 @@ qt_add_qml_module(pliki
         qml/FileView.qml
         qml/FileItem.qml
         qml/StatusBar.qml
+        qml/ChooserBar.qml
         qml/Dialogs.qml
 )
 # tłumaczenia (Kafel-Ui: src/translator.h, scripts/i18n.py)
 qt_add_resources(pliki pliki_i18n PREFIX /i18n/kafel-pliki BASE i18n FILES i18n/en.json i18n/pl.json)
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
-target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
+target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
+
+# okno wyboru plików nad oknem programu, który o nie prosił (xdg_foreign); bez tych pakietów – osobne okno
+find_package(PkgConfig QUIET)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS GuiPrivate)          # od Qt 6.10 osobny składnik
+if(PkgConfig_FOUND)
+    pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+    pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+    find_program(WAYLAND_SCANNER_BIN wayland-scanner)
+    set(FOREIGN_XML "${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-foreign/xdg-foreign-unstable-v2.xml")
+endif()
+if(TARGET PkgConfig::WAYLAND_CLIENT AND TARGET Qt6::GuiPrivate AND WAYLAND_SCANNER_BIN AND EXISTS "${FOREIGN_XML}")
+    enable_language(C)
+    set(FOREIGN_GEN "${CMAKE_CURRENT_BINARY_DIR}/foreign")
+    file(MAKE_DIRECTORY "${FOREIGN_GEN}")
+    add_custom_command(OUTPUT "${FOREIGN_GEN}/xdg-foreign-unstable-v2-client-protocol.h" "${FOREIGN_GEN}/xdg-foreign-v2.c"
+        COMMAND "${WAYLAND_SCANNER_BIN}" client-header "${FOREIGN_XML}" "${FOREIGN_GEN}/xdg-foreign-unstable-v2-client-protocol.h"
+        COMMAND "${WAYLAND_SCANNER_BIN}" private-code "${FOREIGN_XML}" "${FOREIGN_GEN}/xdg-foreign-v2.c"
+        DEPENDS "${FOREIGN_XML}")
+    target_sources(pliki PRIVATE "${FOREIGN_GEN}/xdg-foreign-unstable-v2-client-protocol.h" "${FOREIGN_GEN}/xdg-foreign-v2.c")
+    target_include_directories(pliki PRIVATE "${FOREIGN_GEN}")
+    target_compile_definitions(pliki PRIVATE KAFEL_PLIKI_FOREIGN)
+    target_link_libraries(pliki PRIVATE Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
+else()
+    message(STATUS "Okno wyboru plików: bez przypięcia do programu (brak wayland-client, wayland-protocols albo prywatnych nagłówków Qt)")
+endif()
 
 qt_add_executable(kafel-pliki src/main.cpp)
 target_compile_definitions(kafel-pliki PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
@@ -57,14 +89,22 @@ target_link_libraries(kafel-pliki PRIVATE pliki plikiplugin kafeluiplugin)
 
 install(TARGETS kafel-pliki RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 configure_file(data/kafel-pliki.desktop.in kafel-pliki.desktop @ONLY)
+install(FILES data/kafel-pliki.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-pliki.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+# okno wyboru plików dla innych programów (portal). Pliki .portal xdg-desktop-portal czyta tylko z katalogu systemowego;
+# wyboru zaplecza pilnuje kafel-portals.conf z Kafla
+set(KAFEL_PORTAL_DIR "/usr/share/xdg-desktop-portal/portals" CACHE PATH "katalog plików .portal xdg-desktop-portal")
+configure_file(data/kafel-pliki-portal.service.in org.freedesktop.impl.portal.desktop.kafel-pliki.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.freedesktop.impl.portal.desktop.kafel-pliki.service DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES data/kafel-pliki.portal DESTINATION ${KAFEL_PORTAL_DIR})
 
 find_package(Qt6 QUIET OPTIONAL_COMPONENTS Test)
 if(TARGET Qt6::Test)
     enable_testing()
     get_target_property(KAFEL_UI_SOURCES kafeluibase SOURCE_DIR)
     add_test(NAME i18n COMMAND python3 -B ${KAFEL_UI_SOURCES}/scripts/i18n.py ${CMAKE_CURRENT_SOURCE_DIR})
-    foreach(t fileops folder apps ui diskui)
+    foreach(t fileops folder apps ui diskui chooser network)
         qt_add_executable(tst_${t} tests/tst_${t}.cpp)
         target_link_libraries(tst_${t} PRIVATE pliki plikiplugin kafeluiplugin Qt6::Test)
         add_test(NAME ${t} COMMAND tst_${t})

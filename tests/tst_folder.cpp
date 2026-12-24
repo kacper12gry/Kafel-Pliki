@@ -1,4 +1,5 @@
 #include "home.h"
+#include "folderlook.h"
 #include "foldermodel.h"
 #include "places.h"
 
@@ -6,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
+#include <sys/xattr.h>
 
 class TestFolder : public QObject
 {
@@ -25,6 +27,36 @@ private slots:
         QTRY_COMPARE(names(m).size(), 6);
         const QStringList n = names(m);
         QCOMPARE(n.mid(n.indexOf("Notatki.md")), QStringList({ "Notatki.md", "Notatki.txt", "Notatki (2).txt", "Notatki (10).txt", "Notatnik" }));
+    }
+
+    void ownIcons()
+    {
+        for (const char *f : { "a.PNG", "b.tar.gz", "c", "d.py", "wersja 1.2 kopia", ".profil", "e.docx" }) put(d + "/" + f);
+        put(d + "/program"); QFile::setPermissions(d + "/program", QFile::Permissions(0x7055));
+        for (const char *k : { "zwykły", "ładny", "obcy" }) QDir().mkpath(d + "/" + QString::fromUtf8(k));
+        QCOMPARE(FolderLook::set({ d + "/ładny" }, "music", "red"), QString());
+        // zapisane przez kogoś innego: nieznane nazwy nie przechodzą
+        QCOMPARE(::setxattr(QFile::encodeName(d + "/obcy").constData(), "user.kafel.folder", "../zly/blue", 11, 0), 0);
+        FolderModel m;
+        m.setShowHidden(true);
+        m.setPath(d);
+        QTRY_COMPARE(m.count(), 11);
+        const auto look = [&](const char *n) { return m.get(m.indexOf(d + "/" + QString::fromUtf8(n))).value("look").toString(); };
+        QCOMPARE(look("a.PNG"), QString("file/image/png"));
+        QCOMPARE(look("b.tar.gz"), QString("file/archive/gz"));
+        QCOMPARE(look("c"), QString("file//"));
+        QCOMPARE(look("d.py"), QString("file/code/py"));
+        QCOMPARE(look("e.docx"), QString("file/word/docx"));
+        QCOMPARE(look("wersja 1.2 kopia"), QString("file//"));
+        QCOMPARE(look(".profil"), QString("file//"));
+        QCOMPARE(look("program"), QString("file/program/"));
+        QCOMPARE(look("zwykły"), QString("folder//"));
+        QCOMPARE(look("ładny"), QString("folder/music/red"));
+        QCOMPARE(FolderLook::get(d + "/obcy"), QString());
+        QCOMPARE(FolderLook::set({ d + "/ładny", d + "/zwykły" }, "", ""), QString());       // domyślny; bez atrybutu to nie błąd
+        QCOMPARE(FolderLook::get(d + "/ładny"), QString());
+        QVERIFY(!FolderLook::set({ d + "/nie ma" }, "music", "").isEmpty());
+        for (const QString &s : FolderLook::symbols()) QVERIFY2(FolderLook::set({ d + "/zwykły" }, s, "") == "" && FolderLook::parts(d + "/zwykły") == QStringList({ s, "" }), qPrintable(s));
     }
 
     void sortFilterHidden()

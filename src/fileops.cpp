@@ -1,5 +1,6 @@
 #include "fileops.h"
 #include "translator.h"
+#include "folderlook.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -122,6 +123,8 @@ public:
     QList<Moved> moved;
 
 private:
+    bool m_locked = false;                                      // ostatnie narzędzie trafiło na szyfrowanie
+    QString m_password;                                         // ostatnio podane
     bool stopped() const { return !m_cleaning && (q->m_cancel || q->m_quit); }
     void fail(const QString &path, const QString &reason) { errors << QStringLiteral("%1: %2").arg(nameOf(path), reason); }
 
@@ -243,6 +246,7 @@ private:
                     fail(src, why(errno));
                     return {};
                 }
+                FolderLook::copy(src, target);
                 return merge(src, s, target, move, true) ? target : QString();
             }
             e = S_ISREG(s.st_mode) ? copyFile(src, s, target, replace, move)
@@ -401,12 +405,13 @@ private:
     }
 
     // ---------- archiwa ----------
-    // Program bez powłoki i bez terminala (o hasło nie ma jak zapytać). Zwraca "" albo opis błędu.
-    QString tool(const QString &program, const QStringList &args, const QString &dir, int warningCode = 0)
+    // Program bez powłoki i bez terminala; hasło (gdy jest) dostaje na wejściu. Zwraca "" albo opis błędu.
+    QString tool(const QString &program, const QStringList &args, const QString &dir, int warningCode = 0, const QString &password = {})
     {
         QProcess p;
+        m_locked = false;
         p.setWorkingDirectory(dir);
-        p.setStandardInputFile(QProcess::nullDevice());
+        if (password.isEmpty()) p.setStandardInputFile(QProcess::nullDevice());
         p.setStandardOutputFile(QProcess::nullDevice());
         p.setChildProcessModifier([] { ::setsid(); });
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
@@ -414,6 +419,11 @@ private:
         p.setProcessEnvironment(env);
         p.start(program, args);
         if (!p.waitForStarted()) return tl("brak programu „%1”").arg(program);
+        if (!password.isEmpty()) {
+            const QByteArray line = password.toUtf8() + '\n';
+            p.write(line + line);                                       // drugi raz: powtórzenie przy tworzeniu
+            p.closeWriteChannel();
+        }
         QByteArray err;
         while (!p.waitForFinished(150)) {
             err += p.readAllStandardError();
@@ -429,8 +439,10 @@ private:
         err += p.readAllStandardError();
         if (p.exitStatus() == QProcess::NormalExit && (p.exitCode() == 0 || p.exitCode() == warningCode)) return {};
         const QString e = QString::fromUtf8(err).trimmed();
-        if (e.contains(QLatin1String("password"), Qt::CaseInsensitive) || e.contains(QLatin1String("encrypted"), Qt::CaseInsensitive))
+        if (e.contains(QLatin1String("password"), Qt::CaseInsensitive) || e.contains(QLatin1String("encrypted"), Qt::CaseInsensitive)) {
+            m_locked = true;
             return tl("archiwum jest chronione hasłem");
+        }
         return e.isEmpty() ? tl("„%1” zakończył się błędem %2").arg(program).arg(p.exitCode()) : e.section(QLatin1Char('\n'), -1).left(200);
     }
 
@@ -444,27 +456,62 @@ private:
         return p && have(p).isEmpty() ? tl("brak programu „%1”").arg(QLatin1String(p)) : QString();
     }
 
+    // Pytanie do okna; "" – zrezygnowano z tego archiwum
+    QString askPassword(const QString &name, bool wrong)
+    {
+        QMutexLocker lock(&q->m_mutex);
+        q->m_given = false;
+        QMetaObject::invokeMethod(q, [o = q, name, wrong] { emit o->passwordNeeded(name, wrong); }, Qt::QueuedConnection);
+        while (!q->m_given && !stopped()) q->m_answered.wait(&q->m_mutex, 200);
+        return stopped() ? QString() : std::exchange(q->m_password, {});
+    }
+
+public:
+    static QString sevenZip() { return !have("7z").isEmpty() ? QStringLiteral("7z") : !have("7zz").isEmpty() ? QStringLiteral("7zz") : QString(); }
+
+private:
+    QString unpack(const QString &archive, const QString &stage, const QString &password)
+    {
+        const QString n = nameOf(archive).toLower();
+        const bool tar = n.contains(QLatin1String(".tar")) || n.endsWith(QLatin1String(".tgz")) || n.endsWith(QLatin1String(".tbz2")) || n.endsWith(QLatin1String(".txz"));
+        if (tar) {
+            const QString e = missing(n);
+            return !e.isEmpty() ? e : tool(QStringLiteral("tar"), { QStringLiteral("--force-local"), QStringLiteral("--no-same-owner"), QStringLiteral("-xf"), archive }, stage);
+        }
+        // samo „-p” bez wartości (i bez „-p-”) każe unrar zapytać; 7z pyta, gdy „-p” nie ma wcale
+        if (n.endsWith(QLatin1String(".rar")) && !have("unrar").isEmpty())
+            return tool(QStringLiteral("unrar"), { QStringLiteral("x"), password.isEmpty() ? QStringLiteral("-p-") : QStringLiteral("-p"), QStringLiteral("-y"), QStringLiteral("--"), archive }, stage, 0, password);
+        if (const QString z = sevenZip(); !z.isEmpty()) {       // 7z zna też nazwy zip w starych kodowaniach
+            QStringList args { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("--"), archive };
+            if (password.isEmpty()) args.insert(2, QStringLiteral("-p"));
+            return tool(z, args, stage, 0, password);
+        }
+        if (n.endsWith(QLatin1String(".zip"))) {
+            const QString e = tool(QStringLiteral("unzip"), { QStringLiteral("-q"), QStringLiteral("-o"), archive }, stage, 1);
+            return std::exchange(m_locked, false) ? tl("do archiwum z hasłem potrzebny jest program 7z") : e;
+        }
+        return tl("do tego archiwum potrzebny jest program 7z");
+    }
+
     void extractOne(const QString &archive)
     {
         m_detail = nameOf(archive);
         tick(m_detail, true);
         const QString stage = QFile::decodeName(tempName(join(m_job.dir, QStringLiteral("x"))));
         if (::mkdir(enc(stage).constData(), 0700) != 0) { fail(archive, why(errno)); return; }
-        const QString n = nameOf(archive).toLower();
-        const bool tar = n.contains(QLatin1String(".tar")) || n.endsWith(QLatin1String(".tgz")) || n.endsWith(QLatin1String(".tbz2")) || n.endsWith(QLatin1String(".txz"));
-        QString e;
-        if (tar) e = missing(n);
-        if (tar && e.isEmpty()) e = tool(QStringLiteral("tar"), { QStringLiteral("--force-local"), QStringLiteral("--no-same-owner"), QStringLiteral("-xf"), archive }, stage);
-        else if (tar) {}
-        else if (n.endsWith(QLatin1String(".rar")) && !have("unrar").isEmpty())
-            e = tool(QStringLiteral("unrar"), { QStringLiteral("x"), QStringLiteral("-p-"), QStringLiteral("-y"), QStringLiteral("--"), archive }, stage);
-        else if (!have("7z").isEmpty())                     // 7z zna też nazwy zip w starych kodowaniach
-            e = tool(QStringLiteral("7z"), { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("--"), archive }, stage);
-        else if (!have("7zz").isEmpty())
-            e = tool(QStringLiteral("7zz"), { QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("--"), archive }, stage);
-        else if (QFileInfo(archive).suffix().compare(QLatin1String("zip"), Qt::CaseInsensitive) == 0)
-            e = tool(QStringLiteral("unzip"), { QStringLiteral("-q"), QStringLiteral("-o"), archive }, stage, 1);
-        else e = tl("do tego archiwum potrzebny jest program 7z");
+        QString e = unpack(archive, stage, {});
+        // zaszyfrowane: najpierw hasło, które pasowało do poprzedniego archiwum, potem pytanie – aż do skutku albo rezygnacji
+        for (bool own = false, first = !m_password.isEmpty(); m_locked && !stopped(); first = false) {
+            if (!first) {
+                tick(m_detail, true);
+                m_password = askPassword(nameOf(archive), own);
+                if (m_password.isEmpty()) { clean(stage); return; }
+                own = true;
+            }
+            clean(stage);                                       // po złym haśle zostają puste pliki
+            if (::mkdir(enc(stage).constData(), 0700) != 0) { fail(archive, why(errno)); return; }
+            e = unpack(archive, stage, m_password);
+        }
 
         int err = 0;
         const QStringList top = namesIn(stage, &err);
@@ -511,7 +558,7 @@ private:
         const QString target = cleaned(m_job.dir), dir = dirOf(target), name = nameOf(target);
         m_detail = name;
         tick(m_detail, true);
-        if (const QString e = archiveError(name); !e.isEmpty()) { fail(target, e); return; }
+        if (const QString e = archiveError(name, m_job.password); !e.isEmpty()) { fail(target, e); return; }
         QStringList names;
         const QString from = dirOf(cleaned(m_job.paths.first()));
         for (const QString &p : m_job.paths) {
@@ -520,10 +567,15 @@ private:
         }
         const QString lower = name.toLower();
         // rozszerzenie zostaje: zip i tar rozpoznają po nim format
-        const QString ext = lower.endsWith(QLatin1String(".zip")) ? QStringLiteral(".zip") : lower.mid(lower.lastIndexOf(QLatin1String(".tar")));
+        const QString ext = lower.endsWith(QLatin1String(".zip")) ? QStringLiteral(".zip") : lower.endsWith(QLatin1String(".7z")) ? QStringLiteral(".7z") : lower.mid(lower.lastIndexOf(QLatin1String(".tar")));
         const QString tmp = QFile::decodeName(tempName(target)) + ext;
         QString e;
-        if (ext == QLatin1String(".zip")) e = tool(QStringLiteral("zip"), QStringList { QStringLiteral("-r"), QStringLiteral("-y"), QStringLiteral("-q"), tmp } + names, from);
+        const bool seven = ext == QLatin1String(".7z");
+        if (seven || !m_job.password.isEmpty()) {
+            QStringList args { QStringLiteral("a"), QStringLiteral("-y"), QStringLiteral("-snl"), seven ? QStringLiteral("-t7z") : QStringLiteral("-tzip") };
+            if (!m_job.password.isEmpty()) args << QStringLiteral("-p") << (seven ? QStringLiteral("-mhe=on") : QStringLiteral("-mem=AES256"));      // 7z ukrywa też nazwy
+            e = tool(sevenZip(), args + QStringList { QStringLiteral("--"), tmp } + names, from, 0, m_job.password);
+        } else if (ext == QLatin1String(".zip")) e = tool(QStringLiteral("zip"), QStringList { QStringLiteral("-r"), QStringLiteral("-y"), QStringLiteral("-q"), tmp } + names, from);
         else if (e = missing(ext); e.isEmpty()) e = tool(QStringLiteral("tar"), QStringList { QStringLiteral("--force-local"), QStringLiteral("--transform=s,^\\./,,"), QStringLiteral("-caf"), tmp } + names, from);
         if (!e.isEmpty()) {
             ::unlink(enc(tmp).constData());
@@ -670,12 +722,12 @@ QString FileOps::trashTopOf(const QString &path)
     return {};
 }
 
-void FileOps::start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo)
+void FileOps::start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo, const QString &password)
 {
     if (paths.isEmpty() && kind != EmptyTrash && kind != Undo) return;
     if (m_jobs++ == 0) m_cancel = false;
     emit progressChanged();
-    m_pool.start([this, job = Job { kind, paths, dir, undo }] {
+    m_pool.start([this, job = Job { kind, paths, dir, undo, password }] {
         Worker w(this, job);
         if (!m_cancel && !m_quit) w.run();
         if (m_quit) return;
@@ -732,6 +784,14 @@ void FileOps::answer(int a, bool forAll)
     m_answered.wakeAll();
 }
 
+void FileOps::givePassword(const QString &password)
+{
+    QMutexLocker lock(&m_mutex);
+    m_password = password;
+    m_given = true;
+    m_answered.wakeAll();
+}
+
 void FileOps::drop(const QStringList &paths, const QString &dir, bool fromHere, bool forceCopy)
 {
     QStringList same, other;
@@ -757,12 +817,20 @@ bool FileOps::isArchive(const QString &mime)
     return known.contains(mime);
 }
 
-QString FileOps::archiveError(const QString &name)
+QString FileOps::archiveError(const QString &name, const QString &password)
 {
     if (const QString e = nameError(name); !e.isEmpty()) return e;
+    const bool seven = !Worker::sevenZip().isEmpty(), is7z = name.endsWith(QLatin1String(".7z"), Qt::CaseInsensitive);
+    if (is7z && name.size() > 3) return seven ? QString() : tl("Do .7z potrzebny jest program 7z.");
+    if (!password.isEmpty()) {
+        if (!name.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive)) return tl("Hasło można nadać tylko archiwom .zip i .7z.");
+        if (!seven) return tl("Do archiwum z hasłem potrzebny jest program 7z.");
+        if (std::any_of(password.cbegin(), password.cend(), [](QChar c) { return c.unicode() < 32 || c.unicode() > 126; }))
+            return tl("Hasło do .zip nie może mieć polskich znaków. Użyj .7z albo innego hasła.");
+    }
     for (const char *x : { ".zip", ".tar", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2" })
         if (name.endsWith(QLatin1String(x), Qt::CaseInsensitive) && name.size() > int(std::strlen(x))) return {};
-    return tl("Zakończ nazwę na .zip, .tar.gz, .tar.xz albo .tar.zst.");
+    return tl("Zakończ nazwę na .zip, .7z, .tar.gz, .tar.xz albo .tar.zst.");
 }
 
 QString FileOps::nameError(const QString &name)

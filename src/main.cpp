@@ -1,16 +1,48 @@
 #include "app.h"
+#include "foreign.h"
+#include "portal.h"
 #include "translator.h"
 
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
 #include <QGuiApplication>
+#include <QJsonDocument>
+
+#include <cstdio>
+#include <cstring>
+
+// Okno wyboru: prośba na wejściu, odpowiedź na wyjściu (chooser.h)
+static int choose(QGuiApplication &app)
+{
+    QFile in, out;
+    if (!in.open(stdin, QIODevice::ReadOnly) || !out.open(stdout, QIODevice::WriteOnly)) return 1;
+    const QJsonObject request = QJsonDocument::fromJson(in.readAll()).object();
+    if (request.isEmpty()) return 1;
+    Chooser first;
+    first.setRequest(request);
+    app.setApplicationDisplayName(QLatin1String(""));             // tytuł okna to tytuł z prośby, bez „— Pliki”
+    App pliki(first.startFolder(), {}, request);
+    if (!pliki.window()) return 1;
+    QObject::connect(&pliki.chooser, &Chooser::finished, &app, [&](const QJsonObject &answer) {
+        if (!answer.isEmpty()) out.write(QJsonDocument(answer).toJson(QJsonDocument::Compact));
+        out.flush();
+        pliki.window()->hide();
+        QCoreApplication::exit(0);
+    });
+    Foreign::setParent(pliki.window(), request.value(QLatin1String("parent")).toString());
+    return app.exec();
+}
 
 int main(int argc, char *argv[])
 {
+    if (argc == 2 && !std::strcmp(argv[1], "--portal")) return ChooserPortal::run(argc, argv);
     QGuiApplication app(argc, argv);
     App::setup();
     QGuiApplication::setApplicationVersion(QStringLiteral(PLIKI_VERSION));
+
+    if (argc == 2 && !std::strcmp(argv[1], "--choose")) { QDir::setCurrent(Places::home()); return choose(app); }
 
     QCommandLineParser parser;
     parser.setApplicationDescription(tl("Menedżer plików Kafla"));

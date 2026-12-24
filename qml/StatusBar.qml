@@ -54,7 +54,7 @@ Column {
             text: win.folder.loading && !win.folder.count ? (win.folder.search !== "" ? qsTr("Szukanie…") : qsTr("Wczytywanie…"))
                 : win.folder.selectedCount ? qsTr("Zaznaczono %1 z %2").arg(win.folder.selectedCount).arg(win.folder.count) + (win.folder.selectedSize > 0 ? " (" + Shell.sizeText(win.folder.selectedSize) + ")" : "")
                 : qsTr("%n element", "", win.folder.count)
-                  + (win.folder.search !== "" && win.folder.count >= 5000 ? qsTr(" – pokazuję pierwsze 5000") : win.folder.filter === "" && win.folder.hiddenCount ? qsTr(", ukryte: %1").arg(win.folder.hiddenCount) : "")
+                  + (win.folder.search !== "" && win.folder.count >= 5000 ? qsTr(" – pokazuję pierwsze 5000") : win.folder.filter === "" && !win.choosing && win.folder.hiddenCount ? qsTr(", ukryte: %1").arg(win.folder.hiddenCount) : "")
         }
         Label {
             id: free

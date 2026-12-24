@@ -13,7 +13,7 @@
 class ThumbProvider : public QQuickAsyncImageProvider
 {
 public:
-    ThumbProvider() { m_pool.setMaxThreadCount(2); }
+    ThumbProvider();
     ~ThumbProvider() override;
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &want) override;
 

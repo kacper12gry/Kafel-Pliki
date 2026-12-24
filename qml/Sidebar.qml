@@ -14,9 +14,10 @@ Rectangle {
             vols.push({ path: v.path, label: v.label, kind: "volume", icon: v.locked ? "lock" : ({ usb: "usb", card: "card", optical: "optical" })[d.kind] || "disk",
                         volume: v.id, drive: d.id, busy: d.busy, mounted: v.mounted, detail: v.detail })
         }
-        return Places.items.filter(i => i.kind !== "disk" || !known[i.path]).concat(vols)
+        return Places.items.filter(i => (i.kind !== "disk" || !known[i.path]) && (i.kind !== "trash" || !win.choosing)).concat(vols)
+            .concat(Network.places.map(n => ({ path: n.path, label: n.label, kind: "network", icon: "network", server: n.id, busy: n.busy, mounted: n.path !== "" })))
     }
-    function visit(e) { if (e.kind === "volume" && !e.path) Disks.open(e.volume); else win.go(e.path) }
+    function visit(e) { if (e.kind === "network") Network.open(e.server); else if (e.kind === "volume" && !e.path) Disks.open(e.volume); else win.go(e.path) }
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Style.line }
     Label { x: Style.s5; y: Style.s4; text: qsTr("Pliki"); level: "title"; font.pixelSize: 24; font.weight: Font.Light }
 
@@ -42,7 +43,7 @@ Rectangle {
                 current: row.modelData.path !== "" && win.folder.path === row.modelData.path
                 width: row.width - (ej.visible ? ej.width : 0)
                 onClicked: side.visit(row.modelData)
-                opacity: row.modelData.kind === "volume" && !row.modelData.mounted ? 0.65 : 1
+                opacity: row.modelData.mounted === false ? 0.65 : 1
             }
             Rectangle { anchors.fill: nav; visible: drop.containsDrag; color: "transparent"; border.width: 2; border.color: Style.accentInk }
             MouseArea {
@@ -56,7 +57,9 @@ Rectangle {
                         { id: "window", label: qsTr("Otwórz w nowym oknie"), icon: "external", enabled: d.path !== "", run: () => Apps.newWindow(d.path) }]
                     if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: qsTr("Wysuń"), icon: "eject", enabled: !d.busy, run: () => win.eject(d.drive) })
                     if (d.kind === "bookmark") items.push({ separator: true }, { id: "remove", label: qsTr("Usuń z ulubionych"), icon: "close", run: () => Places.removeBookmark(d.path) })
+                    if (d.kind === "network") items.push({ separator: true }, { header: true, label: Network.split(d.server).address }, { id: "forget", label: qsTr("Usuń z listy"), icon: "close", run: () => Network.forget(d.server) })
                     if (d.kind === "trash") items.push({ separator: true }, { id: "empty", label: qsTr("Opróżnij kosz"), icon: "delete", danger: true, run: () => win.emptyTrash() })
+                    if (win.choosing) items = items.filter(i => i.id !== "tab" && i.id !== "window")
                     dialogs.menu(p.x, p.y, items)
                 }
             }

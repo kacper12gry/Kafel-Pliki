@@ -1,5 +1,6 @@
 #include "home.h"
 #include "fileops.h"
+#include "folderlook.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -54,6 +55,25 @@ private slots:
         QCOMPARE(QFileInfo(d + "/b/x/plik ąę.txt").lastModified(), when);
         QCOMPARE(ls(d + "/b/x").size(), 5);          // żadnych plików tymczasowych
         QCOMPARE(ls(d + "/a/x").size(), 5);
+    }
+
+    void folderLookTravels()
+    {
+        put(d + "/a/kat/środek/plik"); QDir().mkpath(d + "/b");
+        QCOMPARE(FolderLook::set({ d + "/a/kat" }, "book", "teal"), QString());
+        QCOMPARE(FolderLook::set({ d + "/a/kat/środek" }, "", "pink"), QString());
+        FileOps o;
+        o.copy({ d + "/a/kat" }, d + "/b");
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(FolderLook::get(d + "/b/kat"), QString("book/teal"));
+        QCOMPARE(FolderLook::get(d + "/b/kat/środek"), QString("/pink"));
+        QCOMPARE(o.rename(d + "/b/kat", "inny"), QString());
+        QCOMPARE(FolderLook::get(d + "/b/inny"), QString("book/teal"));
+        o.trash({ d + "/b/inny" });
+        QCOMPARE(wait(o), QStringList());
+        o.undo();
+        QCOMPARE(wait(o), QStringList());
+        QCOMPARE(FolderLook::get(d + "/b/inny"), QString("book/teal"));
     }
 
     void copyHere()
@@ -331,6 +351,61 @@ private slots:
             QCOMPARE(ls(w + "/cel").size(), 3);                         // po błędzie nic nie zostaje
         }
         QVERIFY(!FileOps::archiveError("x.txt").isEmpty() && !FileOps::archiveError(".zip").isEmpty());
+    }
+
+    void archivePasswords()
+    {
+        if (QStandardPaths::findExecutable("7z").isEmpty()) QSKIP("brak 7z");
+        QVERIFY(!FileOps::archiveError("a.tar.gz", "x").isEmpty() && !FileOps::archiveError("a.zip", "zażółć").isEmpty());
+        QVERIFY(FileOps::archiveError("a.7z", "zażółć").isEmpty() && FileOps::archiveError("a.7z").isEmpty());
+        // podstawiony 7z zapisuje, z czym go wywołano, i uruchamia prawdziwy
+        const QByteArray path = qgetenv("PATH");
+        put(d + "/bin/7z", "#!/bin/sh\necho \"$*\" >> '" + (d + "/polecenia").toUtf8() + "'\nexec " + QStandardPaths::findExecutable("7z").toUtf8() + " \"$@\"\n");
+        QFile::setPermissions(d + "/bin/7z", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("PATH", (d + "/bin:").toUtf8() + path);
+        const QString secret[] = { "Tajne haslo-1", "zażółć \"$HOME" };
+        put(d + "/src/kat/plik ż.txt", "tresc"); put(d + "/src/-rf", "opcja");
+        QDir().mkpath(d + "/cel");
+        FileOps o;
+        QStringList r, asked, answers;
+        connect(&o, &FileOps::passwordNeeded, &o, [&](const QString &name, bool wrong) { asked << name + (wrong ? " zle" : ""); o.givePassword(answers.isEmpty() ? QString() : answers.takeFirst()); });
+        for (int i = 0; i < 2; ++i) {
+            const QString ext = i ? ".7z" : ".zip", a = d + "/arch" + ext;
+            o.compress({ d + "/src/kat", d + "/src/-rf" }, a, secret[i]);
+            QCOMPARE(wait(o, &r), QStringList());
+            QCOMPARE(r, QStringList(a));
+            QVERIFY(!get(a).contains("tresc") && (i == 0 || !get(a).contains("plik")));
+            asked.clear();
+            answers = { "zle", secret[i] };                             // złe, potem dobre
+            o.extract({ a }, d + "/cel");
+            QCOMPARE(wait(o, &r), QStringList());
+            QCOMPARE(asked, QStringList({ "arch" + ext, "arch" + ext + " zle" }));
+            QCOMPARE(r.size(), 1);
+            QCOMPARE(get(r.first() + "/kat/plik ż.txt"), QByteArray("tresc"));
+            QCOMPARE(get(r.first() + "/-rf"), QByteArray("opcja"));
+        }
+        const int before = ls(d + "/cel").size();
+        answers.clear();                                                // rezygnacja: ani błędu, ani śmieci
+        o.extract({ d + "/arch.zip" }, d + "/cel");
+        QCOMPARE(wait(o, &r), QStringList());
+        QVERIFY(r.isEmpty());
+        QCOMPARE(ls(d + "/cel").size(), before);
+        QFile::copy(d + "/arch.zip", d + "/drugi.zip");                 // to samo hasło: jedno pytanie
+        asked.clear(); answers = { secret[0] };
+        o.extract({ d + "/arch.zip", d + "/drugi.zip" }, d + "/cel");
+        QCOMPARE(wait(o, &r), QStringList());
+        QCOMPARE(asked, QStringList("arch.zip"));
+        QCOMPARE(r.size(), 2);
+        disconnect(&o, &FileOps::passwordNeeded, nullptr, nullptr);     // „Przerwij” w trakcie pytania
+        connect(&o, &FileOps::passwordNeeded, &o, [&] { o.cancel(); });
+        const int now = ls(d + "/cel").size();
+        o.extract({ d + "/arch.zip" }, d + "/cel");
+        wait(o);
+        QCOMPARE(ls(d + "/cel").size(), now);
+        qputenv("PATH", path);
+        const QByteArray cmds = get(d + "/polecenia");
+        QVERIFY(cmds.contains("arch.zip"));
+        QVERIFY2(!cmds.contains("Tajne") && !cmds.contains("zażółć"), "hasło widać na liście procesów");
     }
 
     void archiveCannotEscape()

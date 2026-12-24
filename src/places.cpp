@@ -107,6 +107,11 @@ QVariantList Places::crumbs(const QString &path) const
             label = m.value(QStringLiteral("label")).toString();
         }
     }
+    for (auto it = network.cbegin(); it != network.cend(); ++it)
+        if ((path == it.key() || path.startsWith(it.key() + QLatin1Char('/'))) && it.key().size() > root.size()) {
+            root = it.key();
+            label = it.value();
+        }
     QVariantList out { QVariantMap { { QStringLiteral("label"), label }, { QStringLiteral("path"), root } } };
     if (const QString t = FileOps::trashTopOf(path); !t.isEmpty() && t != trash()) {
         root = t;

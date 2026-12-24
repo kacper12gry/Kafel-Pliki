@@ -1,7 +1,8 @@
 #include "app.h"
 #include "translator.h"
 #include "thumbs.h"
-#include "iconprovider.h"       // Kafel-Ui
+#include "fileicons.h"          // Kafel-Ui
+#include "iconprovider.h"
 #include "icontheme.h"
 
 #include <QGuiApplication>
@@ -20,21 +21,27 @@ void App::setup()
     IconTheme::setupPaths();
 }
 
-App::App(const QString &path, const QString &select)
+App::App(const QString &path, const QString &select, const QJsonObject &choose)
 {
+    chooser.setRequest(choose);
     shell.startPath = path;
     shell.startSelect = select;
     const char *uri = "KafelPliki.Core";
     qmlRegisterSingletonInstance(uri, 1, 0, "Shell", &shell);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Chooser", &chooser);
     qmlRegisterSingletonInstance(uri, 1, 0, "Apps", &apps);
     qmlRegisterSingletonInstance(uri, 1, 0, "Places", &places);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Network", &network);
+    QObject::connect(&network, &Network::changed, &places, [this] { places.network = network.roots(); });
     qmlRegisterSingletonInstance(uri, 1, 0, "FileOps", &ops);
+    qmlRegisterSingletonInstance(uri, 1, 0, "FolderLook", &look);
     qmlRegisterSingletonInstance(uri, 1, 0, "Folder", &folder);
     qmlRegisterSingletonInstance(uri, 1, 0, "SecondFolder", &second);
     qmlRegisterSingletonInstance(uri, 1, 0, "Disks", &disks);
     disks.start(false);             // montowaniem samemu zajmuje się pulpit
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider(QStringLiteral("text-x-generic")));
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
+    engine.addImageProvider(QStringLiteral("kafel-file"), new FileIcons);
     engine.loadFromModule("KafelPliki", "Main");
 }
 

@@ -1,6 +1,9 @@
 #include "foldermodel.h"
 #include "translator.h"
 #include "fileops.h"
+#include "fileicons.h"          // Kafel-Ui
+#include "folderlook.h"
+#include "network.h"
 
 #include <QDir>
 #include <QFile>
@@ -37,6 +40,21 @@ const QHash<QString, QString> &folderIcons()
     return icons;
 }
 
+// symbol na folderze o znanym przeznaczeniu
+const QHash<QString, QString> &folderSymbols()
+{
+    static const QHash<QString, QString> symbols = [] {
+        QHash<QString, QString> h;
+        using P = QStandardPaths;
+        for (const auto &[where, symbol] : { std::pair { P::DesktopLocation, "display" }, { P::DocumentsLocation, "document" }, { P::DownloadLocation, "download" },
+                                             { P::MusicLocation, "music" }, { P::PicturesLocation, "photo" }, { P::MoviesLocation, "film" } })
+            h.insert(P::writableLocation(where), QLatin1String(symbol));
+        h.insert(QDir::homePath(), QStringLiteral("home"));
+        return h;
+    }();
+    return symbols;
+}
+
 Entry entryFor(int fd, const char *raw, const QString &dir, const QMimeDatabase &db)
 {
     Entry e;
@@ -57,6 +75,8 @@ Entry entryFor(int fd, const char *raw, const QString &dir, const QMimeDatabase 
         e.mime = QStringLiteral("inode/directory");
         e.type = tl("Katalog");
         e.icon = folderIcons().value(e.path, QStringLiteral("folder"));
+        const QStringList own = FolderLook::parts(e.path);      // sam kolor nie zabiera symbolu, np. nuty z Muzyki
+        e.look = QStringLiteral("folder/%1/%2").arg(own[0].isEmpty() ? folderSymbols().value(e.path) : own[0], own[1]);
     } else {
         // po nazwie, bez czytania treści – szybko także na dysku sieciowym; dokładnie dopiero przy otwieraniu
         const QMimeType t = db.mimeTypeForFile(e.name, QMimeDatabase::MatchExtension);
@@ -66,6 +86,10 @@ Entry entryFor(int fd, const char *raw, const QString &dir, const QMimeDatabase 
                : t.isDefault() ? tl("Plik") : t.comment();
         e.icon = program ? QStringLiteral("application-x-executable")
                          : t.iconName() + QLatin1Char(',') + t.genericIconName() + QStringLiteral(",text-x-generic,unknown");
+        QString suffix = QFileInfo(e.name).suffix();            // tylko krótkie i proste: „tar.gz” → GZ, „v1.2 kopia” → nic
+        if (suffix.size() > 4 || e.name.lastIndexOf(QLatin1Char('.')) <= 0
+            || !std::all_of(suffix.cbegin(), suffix.cend(), [](QChar c) { return c.unicode() < 128 && c.isLetterOrNumber(); })) suffix.clear();
+        e.look = QStringLiteral("file/%1/%2").arg(program ? QStringLiteral("program") : FileIcons::kindOf(e.mime), suffix.toLower());
     }
     return e;
 }
@@ -114,7 +138,7 @@ QHash<int, QByteArray> FolderModel::roleNames() const
 {
     return { { NameRole, "name" }, { PathRole, "path" }, { DirRole, "isDir" }, { LinkRole, "isLink" }, { BrokenRole, "broken" },
              { HiddenRole, "isHidden" }, { SizeRole, "size" }, { TimeRole, "time" }, { TypeRole, "type" }, { MimeRole, "mime" },
-             { IconRole, "icon" }, { ThumbRole, "thumb" }, { OriginRole, "origin" }, { SelectedRole, "isSelected" } };
+             { IconRole, "icon" }, { LookRole, "look" }, { ThumbRole, "thumb" }, { OriginRole, "origin" }, { SelectedRole, "isSelected" } };
 }
 
 QVariant FolderModel::data(const QModelIndex &index, int role) const
@@ -133,10 +157,13 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     case TypeRole: return e.type;
     case MimeRole: return e.mime;
     case IconRole: return e.icon;
+    case LookRole: return e.look;
     case ThumbRole:                                     // hex: nazwa z „%”, „#”, „?” nie przejdzie przez adres bez zmian
     {
         const char *kind = e.mime.startsWith(QLatin1String("image/")) && e.size <= (64 << 20) ? "image"
                          : e.mime.startsWith(QLatin1String("video/")) ? "video" : e.mime == QLatin1String("application/pdf") ? "pdf" : nullptr;
+        // z sieci miniatura to pobranie całego pliku: tylko małe obrazy
+        if (kind && Network::remote(e.path) && (*kind != 'i' || e.size > (4 << 20))) kind = nullptr;
         return e.dir || !kind || e.size == 0 ? QString()
              : QStringLiteral("image://thumb/%1/%2/%3").arg(QString::fromLatin1(e.path.toUtf8().toHex())).arg(e.time).arg(QLatin1String(kind));
     }
@@ -282,7 +309,7 @@ FolderModel::Scan FolderModel::scan(const QString &path, const QString &search, 
     const QByteArray p = QFile::encodeName(path);
     out.writable = ::access(p.constData(), W_OK | X_OK) == 0;
     struct statvfs vfs;
-    if (::statvfs(p.constData(), &vfs) == 0) out.free = qint64(vfs.f_bavail) * qint64(vfs.f_frsize);
+    if (::statvfs(p.constData(), &vfs) == 0 && vfs.f_blocks > 0) out.free = qint64(vfs.f_bavail) * qint64(vfs.f_frsize);
     return out;
 }
 
@@ -318,7 +345,7 @@ void FolderModel::apply(bool reset)
 {
     QList<Entry> next;
     for (const Entry &e : std::as_const(m_all))
-        if ((m_showHidden || !e.hidden) && (m_filter.isEmpty() || e.name.contains(m_filter, Qt::CaseInsensitive))) next << e;
+        if ((m_showHidden || !e.hidden) && (m_filter.isEmpty() || e.name.contains(m_filter, Qt::CaseInsensitive)) && accepts(e)) next << e;
     std::sort(next.begin(), next.end(), [this](const Entry &a, const Entry &b) { return less(a, b); });
 
     // drobna zmiana: tylko różnice, żeby lista nie skakała; duża albo inna kolejność – od nowa
@@ -371,6 +398,28 @@ void FolderModel::apply(bool reset)
         for (int i = 0; i < m_rows.size(); ++i)
             if (arrived.contains(m_rows.at(i).path)) { emit revealed(i); break; }
     emit stateChanged();
+}
+
+bool FolderModel::accepts(const Entry &e) const
+{
+    if (e.dir) return true;
+    if (m_dirsOnly) return false;
+    if (m_globs.isEmpty() && m_mimes.isEmpty()) return true;
+    for (const QRegularExpression &g : m_globs) if (g.match(e.name).hasMatch()) return true;
+    if (m_mimes.isEmpty()) return false;
+    const QMimeType t = QMimeDatabase().mimeTypeForName(e.mime);
+    for (const QString &m : m_mimes)
+        if (m.endsWith(QLatin1Char('*')) ? e.mime.startsWith(QStringView(m).chopped(1)) : e.mime == m || (t.isValid() && t.inherits(m))) return true;
+    return false;
+}
+
+void FolderModel::setAccept(bool dirsOnly, const QStringList &globs, const QStringList &mimes)
+{
+    m_dirsOnly = dirsOnly;
+    m_mimes = mimes;
+    m_globs.clear();
+    for (const QString &g : globs) m_globs << QRegularExpression(QRegularExpression::wildcardToRegularExpression(g), QRegularExpression::CaseInsensitiveOption);
+    apply(false);
 }
 
 void FolderModel::setFilter(const QString &f)

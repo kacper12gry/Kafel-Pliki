@@ -14,7 +14,14 @@ Item {
 
     function menu(x, y, items) { menuBox.items = items; menuBox.at = Qt.point(x, y); menuBox.visible = true; menuBox.forceActiveFocus() }
     function show(comp, s) { spec = s; modal.sourceComponent = comp; modal.active = true; modal.forceActiveFocus() }
-    function close() { modal.active = false; Shell.stopMeasuring(); if (!open) closed() }
+    // pytanie o hasło archiwum czeka, aż zamknie się inne okno – operacja stoi, dopóki nie dostanie odpowiedzi
+    property var secretAsk: null
+    function close() { modal.active = false; Shell.stopMeasuring(); if (secretAsk) show(archiveKey, secretAsk); else if (!open) closed() }
+    function askSecret(name, wrong) { secretAsk = { name: name, wrong: wrong }; if (!modal.active) show(archiveKey, secretAsk) }
+    function giveSecret(text) { secretAsk = null; close(); FileOps.givePassword(text) }
+    function dropSecret() { if (secretAsk) { var shown = spec === secretAsk; secretAsk = null; if (shown) close() } }
+    function server(address, user, problem) { show(connecting, { address: address || "", user: user || "", problem: problem || (Network.available() ? "" : qsTr("Do połączenia potrzebny jest pakiet kio-fuse.")) }) }
+    readonly property bool connectingNow: modal.active && modal.sourceComponent === connecting
     function ask(s) { show(confirm, s) }        // { title, text, accept, danger, action }
     function errors(title, list) {
         ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n" + qsTr("…i jeszcze %1").arg(list.length - 8) : ""), accept: qsTr("Zamknij"), only: true, action: () => {} })
@@ -27,13 +34,14 @@ Item {
     }
     function compress(paths) {
         var where = win.folder.path.replace(/\/$/, ""), base = paths.length === 1 ? paths[0].split("/").pop() : win.folder.path.split("/").pop() || qsTr("Archiwum")
-        show(naming, { title: qsTr("Spakuj"), name: FileOps.freeArchive(where, base), dir: false, accept: qsTr("Spakuj"), hint: qsTr("Format wynika z końcówki: .zip, .tar.gz, .tar.xz, .tar.zst."),
-                       action: (n) => { var e = FileOps.archiveError(n); if (!e) FileOps.compress(paths, where + "/" + n); return e } })
+        show(naming, { title: qsTr("Spakuj"), name: FileOps.freeArchive(where, base), dir: false, accept: qsTr("Spakuj"), hint: qsTr("Format wynika z końcówki: .zip, .7z, .tar.gz, .tar.xz, .tar.zst."), secret: qsTr("Hasło (niekonieczne)"),
+                       action: (n, key) => { var e = FileOps.archiveError(n, key); if (!e) FileOps.compress(paths, where + "/" + n, key); return e } })
     }
     function unlock(volume, label) { show(password, { volume: volume, label: label }) }
     function unlockFailed(message) { if (modal.item && modal.item.failed) modal.item.failed(message) }
     function openWith(paths) { show(chooser, { paths: paths, mime: Apps.mimeOf(paths[0]) }) }
     function properties(paths) { Shell.measure(paths); show(props, { paths: paths, info: Shell.details(paths[0]) }) }
+    function look(paths) { show(looks, { paths: paths, now: FolderLook.parts(paths[0]) }) }
     function conflict(info) { clashInfo = info; forAll = false; clash.visible = true; clash.forceActiveFocus() }
     function answer(a) { clash.visible = false; FileOps.answer(a, forAll); if (!open) closed() }
 
@@ -83,7 +91,7 @@ Item {
             width: Math.min(460, d.width - 2 * Style.s4)
             title: d.spec.title
             buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: d.spec.accept, kind: "accent" }]
-            function accept() { problem = d.spec.action(field.text); if (problem === "") d.close() }
+            function accept() { problem = d.spec.action(field.text, lockWith.text); if (problem === "") d.close() }
             onClicked: (id) => { if (id === "yes") accept(); else d.close() }
             onRejected: d.close()
             TextField {
@@ -98,6 +106,7 @@ Item {
                     input.select(0, dot > 0 ? dot : text.length)
                 }
             }
+            TextField { id: lockWith; objectName: "archivePassword"; visible: !!d.spec.secret; width: parent.width; password: true; placeholder: d.spec.secret || ""; onAccepted: nd.accept(); onTextChanged: nd.problem = "" }
             Label { width: parent.width; visible: text !== ""; text: nd.problem; color: Style.danger }
             Label { width: parent.width; visible: text !== ""; text: d.spec.hint || ""; secondary: true; level: "caption" }
         }
@@ -117,6 +126,46 @@ Item {
             onRejected: d.close()
             TextField { id: secret; width: parent.width; password: true; onAccepted: pw.accept(); Component.onCompleted: input.forceActiveFocus() }
             Label { width: parent.width; visible: text !== ""; text: pw.problem; color: Style.danger }
+        }
+    }
+    Component {
+        id: archiveKey
+        Dialog {
+            id: ak
+            width: Math.min(460, d.width - 2 * Style.s4)
+            title: qsTr("Archiwum z hasłem"); text: qsTr("Podaj hasło do „%1”.").arg(d.spec.name)
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: qsTr("Wypakuj"), kind: "accent" }]
+            function accept() { if (key.text !== "") d.giveSecret(key.text) }
+            onClicked: (id) => { if (id === "yes") accept(); else d.giveSecret("") }
+            onRejected: d.giveSecret("")
+            TextField { id: key; objectName: "archiveKey"; width: parent.width; password: true; onAccepted: ak.accept(); Component.onCompleted: input.forceActiveFocus() }
+            Label { width: parent.width; visible: d.spec.wrong === true && key.text === ""; text: qsTr("To hasło nie pasuje. Spróbuj jeszcze raz."); color: Style.danger }
+        }
+    }
+    Component {
+        id: connecting
+        Dialog {
+            id: cn
+            property string problem: d.spec.problem
+            property bool waiting: false
+            width: Math.min(480, d.width - 2 * Style.s4)
+            title: qsTr("Połącz z serwerem")
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "yes", label: waiting ? qsTr("Łączenie…") : qsTr("Połącz"), kind: "accent", enabled: !waiting }]
+            function accept() { if (waiting) return; problem = ""; waiting = true; Network.connectTo(address.text, user.text, secret.text, keep.checked) }
+            function failed(message) { waiting = false; problem = message }
+            function quit() { Network.giveUp(); d.close() }
+            onClicked: (id) => { if (id === "yes") accept(); else quit() }
+            onRejected: quit()
+            TextField { id: address; objectName: "serverAddress"; width: parent.width; text: d.spec.address; placeholder: "smb://nas/filmy"; onAccepted: cn.accept(); Component.onCompleted: if (text === "") input.forceActiveFocus() }
+            Label { width: parent.width; secondary: true; level: "caption"; text: qsTr("smb:// – Windows i NAS, sftp:// – SSH, https:// – WebDAV, a także ftp:// i nfs://") }
+            TextField { id: user; objectName: "serverUser"; width: parent.width; text: d.spec.user; placeholder: qsTr("Nazwa użytkownika (jeśli potrzebna)"); onAccepted: cn.accept(); Component.onCompleted: if (address.text !== "" && text === "") input.forceActiveFocus() }
+            TextField { id: secret; objectName: "serverPassword"; width: parent.width; password: true; placeholder: qsTr("Hasło"); onAccepted: cn.accept(); Component.onCompleted: if (address.text !== "" && user.text !== "") input.forceActiveFocus() }
+            Row {
+                spacing: Style.s3
+                Switch { id: keep; objectName: "serverKeep"; checked: true; onToggled: checked = !checked }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Zapamiętaj hasło w portfelu") }
+            }
+            Label { width: parent.width; visible: text !== ""; text: cn.problem; color: Style.danger }
         }
     }
     Component {
@@ -168,6 +217,70 @@ Item {
                 width: parent.width; height: Style.controlHeight
                 Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - always.width - Style.s3; text: qsTr("Zawsze otwieraj w nim pliki tego typu") }
                 Switch { id: always; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: false; onToggled: checked = !checked }
+            }
+        }
+    }
+    Component {
+        id: looks
+        Dialog {
+            id: lk
+            focus: true
+            width: Math.min(460, d.width - 2 * Style.s4)
+            title: d.spec.paths.length === 1 ? qsTr("Wygląd katalogu") : qsTr("Wygląd %n katalogu", "", d.spec.paths.length)
+            property string symbol: d.spec.now[0]
+            property string tint: d.spec.now[1]
+            readonly property int cell: 40
+            buttons: [{ id: "no", label: qsTr("Anuluj") }, { id: "reset", label: qsTr("Domyślny"), enabled: symbol !== "" || tint !== "" }, { id: "yes", label: qsTr("Zapisz"), kind: "accent" }]
+            function accept() {
+                var e = FolderLook.set(d.spec.paths, symbol, tint)
+                for (var f of [Folder, SecondFolder]) f.refresh()
+                d.close()
+                if (e) win.notify("error", e)
+            }
+            onClicked: (id) => { if (id === "yes") accept(); else if (id === "reset") { symbol = ""; tint = "" } else d.close() }
+            onRejected: d.close()
+            Keys.onReturnPressed: accept()
+            Keys.onEnterPressed: accept()
+            // pole wyboru: zaznaczone ma ramkę akcentu
+            component Choice: Rectangle {
+                id: c
+                property bool chosen
+                default property alias inside: box.data
+                signal picked()
+                width: lk.cell; height: lk.cell
+                color: ca.containsMouse ? Style.controlHover : "transparent"
+                border.width: chosen ? 2 : 0; border.color: Style.accentInk
+                Item { id: box; anchors.centerIn: parent; width: 24; height: 24 }
+                MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; onClicked: c.picked() }
+            }
+            FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 96; name: "folder/" + lk.symbol + "/" + lk.tint }
+            Label { text: qsTr("Kolor"); secondary: true }
+            Flow {
+                width: parent.width
+                Repeater {
+                    model: [""].concat(FolderLook.colors)
+                    Choice {
+                        required property string modelData
+                        objectName: "tint:" + modelData
+                        chosen: lk.tint === modelData
+                        onPicked: lk.tint = modelData
+                        FileIcon { size: 24; name: "folder//" + modelData }
+                    }
+                }
+            }
+            Label { text: qsTr("Symbol"); secondary: true }
+            Flow {
+                width: parent.width
+                Repeater {
+                    model: [""].concat(FolderLook.symbols)
+                    Choice {
+                        required property string modelData
+                        objectName: "symbol:" + modelData
+                        chosen: lk.symbol === modelData
+                        onPicked: lk.symbol = modelData
+                        Icon { size: 24; name: modelData || "minus"; color: modelData ? Style.text : Style.faint }
+                    }
+                }
             }
         }
     }

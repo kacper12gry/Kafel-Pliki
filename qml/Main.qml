@@ -5,10 +5,11 @@ import KafelPliki.Core
 
 Window {
     id: win
-    width: Math.min(1060, Screen.width - 20); height: Math.min(680, Screen.height - 90)
+    readonly property bool choosing: Chooser.active          // okno wyboru plików dla innego programu
+    width: Math.min(choosing ? 900 : 1060, Screen.width - 20); height: Math.min(choosing ? 600 : 680, Screen.height - 90)
     minimumWidth: 420; minimumHeight: 300
     visible: true
-    title: titleOf(win.folder.path)
+    title: choosing ? Chooser.title : titleOf(win.folder.path)
     color: Style.bg
 
     SystemLook {}
@@ -16,12 +17,14 @@ Window {
     property bool grid: true
     readonly property var iconSizes: [48, 64, 96, 128, 192]
     property int iconSize: 64
+    property bool ownIcons: true                    // rysowane przez Kafla; false = motyw ikon systemu
     function zoom(step) {
         if (!grid) return
         iconSize = iconSizes[Math.max(0, Math.min(iconSizes.length - 1, iconSizes.indexOf(iconSize) + step))]
         Shell.setPref("iconSize", iconSize)
     }
-    function titleOf(p) { return p === Places.trash ? qsTr("Kosz") : p === Places.home ? qsTr("Katalog domowy") : p.split("/").pop() || "/" }
+    readonly property var share: Network.places.find(n => n.path !== "" && n.path === win.folder.path) || null    // jesteśmy w głównym katalogu udziału
+    function titleOf(p) { var n = Network.remote(p) ? Network.places.find(n => n.path === p) : null; return n ? n.label : p === Places.trash ? qsTr("Kosz") : p === Places.home ? qsTr("Katalog domowy") : p.split("/").pop() || "/" }
 
     // ---------- panele ----------
     property var pane: first                        // aktywny
@@ -30,7 +33,7 @@ Window {
     readonly property var view: pane.view
     property var leftPane: first                    // przy podziale nowy panel otwiera się po prawej
     property bool split: false
-    readonly property bool canSplit: win.width - side.width >= 480      // nie area: przy starcie treść okna nie ma jeszcze rozmiaru
+    readonly property bool canSplit: !choosing && win.width - side.width >= 480      // nie area: przy starcie treść okna nie ma jeszcze rozmiaru
     readonly property bool both: split && canSplit  // w wąskim oknie widać tylko aktywny
     property real ratio: 0.5
     property var dragFrom: null                     // katalog, z którego są przeciągane pliki
@@ -62,7 +65,7 @@ Window {
 
     readonly property var tabs: pane.tabs
     readonly property int tab: pane.tab
-    function newTab(path, behind) { pane.newTab(path, behind) }
+    function newTab(path, behind) { if (!choosing) pane.newTab(path, behind) }
     function go(path, item) { pane.go(path, item) }
     function goBack() { pane.goBack() }
     function goForward() { pane.goForward() }
@@ -70,12 +73,13 @@ Window {
     property alias toolbar: bar
     readonly property bool canCreate: win.folder.writable && !win.folder.trash && win.folder.search === ""
 
-    readonly property bool canGoUp: win.folder.path !== "/" && !win.folder.trashTop
+    readonly property bool canGoUp: win.folder.path !== "/" && !win.folder.trashTop && !share
     function parentOf(p) { return p.substring(0, p.lastIndexOf("/")) || "/" }
     function goUp() { if (canGoUp) go(Places.parentOf(win.folder.path), win.folder.path) }
 
     // ---------- działania ----------
     function openSelected() {
+        if (choosing) { foot.open(); return }
         var files = [], dirs = []
         for (var p of win.folder.selected) (win.folder.get(win.folder.indexOf(p)).isDir ? dirs : files).push(p)
         if (dirs.length === 1 && !files.length) { go(dirs[0]); return }
@@ -93,19 +97,21 @@ Window {
         if (files.length === 1 && !Apps.defaultFor(Apps.mimeOf(files[0])).id) dialogs.openWith(files)
         else dialogs.errors(qsTr("Nie wszystko się otworzyło"), err)
     }
-    function copySelected(cut) { if (!cut || win.folder.writable) Shell.setClipboard(win.folder.selected, cut) }
+    function copySelected(cut) { if (!choosing && (!cut || win.folder.writable)) Shell.setClipboard(win.folder.selected, cut) }
     function paste(dir) {
+        if (choosing) return
         var c = Shell.takeClipboard()
         if (!c.paths.length) return
         if (c.cut) FileOps.move(c.paths, dir); else FileOps.copy(c.paths, dir)
     }
     function trashSelected() {
-        if (win.folder.trash) deleteSelected()
+        if (choosing) return
+        if (win.folder.trash || Network.remote(win.folder.path)) deleteSelected()        // na serwerze nie ma kosza
         else if (win.folder.selectedCount) FileOps.trash(win.folder.selected)
     }
     function deleteSelected() {
         var sel = win.folder.selected
-        if (!sel.length) return
+        if (!sel.length || choosing) return
         dialogs.ask({ title: qsTr("Usunąć na zawsze?"), danger: true, accept: qsTr("Usuń na zawsze"),
                       text: sel.length === 1 ? qsTr("„%1” – tego nie da się cofnąć.").arg(win.folder.get(win.folder.indexOf(sel[0])).name)
                                           : qsTr("%n element – tego nie da się cofnąć.", "", sel.length),
@@ -121,6 +127,7 @@ Window {
         width = width; height = height
         iconSize = Shell.pref("iconSize", 64)
         if (iconSizes.indexOf(iconSize) < 0) iconSize = 64
+        ownIcons = Shell.pref("ownIcons", "true").toString() === "true"
         grid = Shell.pref("grid", "true").toString() === "true"
         win.folder.showHidden = Shell.pref("hidden", "false").toString() === "true"
         win.folder.sortBy(Shell.pref("sortKey", "name"), Shell.pref("sortDescending", "false").toString() === "true")
@@ -128,14 +135,17 @@ Window {
         if (Shell.startSelect !== "") win.folder.selectLater([Shell.startSelect])
         ratio = Number(Shell.pref("ratio", 0.5)) || 0.5
         view.forceActiveFocus()
+        if (choosing) { foot.begin(); return }
         if (Shell.pref("split", "false").toString() === "true") {
             var where = Shell.pref("splitPath", "")
             openSplit()
             if (split && where !== "") other.show(where, "")
         }
     }
+    onOwnIconsChanged: Shell.setPref("ownIcons", ownIcons)
     onGridChanged: Shell.setPref("grid", grid)
     onClosing: (e) => {
+        if (choosing) { Chooser.cancel(); return }
         if (!FileOps.busy) return
         e.accepted = false
         dialogs.ask({ title: qsTr("Przerwać i zamknąć?"), danger: true, accept: qsTr("Przerwij"),
@@ -149,6 +159,7 @@ Window {
         target: FileOps
         function onFinished(kind, results, errors) {
             win.maybeQuit()
+            dialogs.dropSecret()
             if (kind === 6) status.dismiss()
             for (var p of [first, second]) { var now = p.folder.path; if (now !== "" && results.some(r => win.parentOf(r) === now)) p.folder.selectLater(results) }
             if (errors.length) dialogs.errors(qsTr("Nie wszystko się udało"), errors)
@@ -159,6 +170,17 @@ Window {
             else if (kind === 5 && results.length) win.notify("success", qsTr("Przywrócono z kosza."))
         }
         function onConflict(info) { dialogs.conflict(info) }
+        function onPasswordNeeded(archive, wrong) { dialogs.askSecret(archive, wrong) }
+    }
+    Connections {
+        target: Network
+        function onOpened(path) { if (dialogs.connectingNow) dialogs.close(); win.go(path) }
+        function onFailed(id, message) {
+            if (dialogs.connectingNow) { dialogs.unlockFailed(message); return }
+            var s = Network.split(id)
+            if (!dialogs.open) dialogs.server(s.address, s.user, message); else win.notify("error", message)
+        }
+        function onPasswordNotSaved() { win.notify("warning", qsTr("Połączono, ale portfel nie przyjął hasła.")) }
     }
 
     Connections { target: Places; function onChanged() { for (var p of [first, second]) if (p.folder.trashTop) p.folder.refresh() } }     // kosz nowego dysku
@@ -188,7 +210,7 @@ Window {
         Item {
             id: area
             x: side.width; y: bar.height
-            width: parent.width - x; height: parent.height - y - status.height
+            width: parent.width - x; height: parent.height - y - status.height - foot.height
             readonly property int cut: Math.round(Math.max(200, Math.min(width - 200, width * win.ratio)))
             Pane {
                 id: first
@@ -219,7 +241,8 @@ Window {
                 onDoubleClicked: { win.ratio = 0.5; Shell.setPref("ratio", 0.5) }
             }
         }
-        StatusBar { id: status; x: side.width; width: parent.width - x; anchors.bottom: parent.bottom }
+        StatusBar { id: status; x: side.width; width: parent.width - x; anchors.bottom: foot.top }
+        ChooserBar { id: foot; visible: win.choosing; x: side.width; width: parent.width - x; anchors.bottom: parent.bottom }
     }
     Dialogs { id: dialogs; anchors.fill: parent; onClosed: view.forceActiveFocus() }
 
@@ -231,7 +254,7 @@ Window {
     Shortcut { enabled: !dialogs.open; sequence: "Alt+Up"; onActivated: win.goUp() }
     Shortcut { enabled: !dialogs.open; sequence: "Alt+Home"; onActivated: win.go(Places.home) }
     Shortcut { enabled: !dialogs.open; sequence: "F5"; onActivated: win.folder.refresh() }
-    Shortcut { enabled: !dialogs.open; sequence: "Ctrl+N"; onActivated: Apps.newWindow(win.folder.path) }
+    Shortcut { enabled: !dialogs.open && !win.choosing; sequence: "Ctrl+N"; onActivated: Apps.newWindow(win.folder.path) }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+1"; onActivated: win.grid = true }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+2"; onActivated: win.grid = false }
     Shortcut { enabled: !dialogs.open; sequence: "Ctrl+T"; onActivated: win.newTab(win.folder.path, false) }

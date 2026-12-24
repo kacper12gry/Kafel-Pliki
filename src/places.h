@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QSettings>
 #include <QVariantList>
@@ -24,6 +25,7 @@ public:
     Q_INVOKABLE QVariantList crumbs(const QString &path) const;   // { label, path } – od miejsca z panelu albo od „/”
     Q_INVOKABLE static QString resolve(const QString &typed, const QString &base);   // wpisana ścieżka: ~, względna, file://
 
+    QHash<QString, QString> network;                              // połączone udziały: ścieżka → nazwa (network.h)
     static QVariantList disks(const QByteArray &mountinfo);
 
 signals:
