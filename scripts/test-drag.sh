@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 KAFEL_DIR="${KAFEL_DIR:-$PWD/../Kafel}"
-T="$(mktemp -d /tmp/kafel-pliki-drag.XXXXXX)"; OUT="${1:-$T/wynik}"; mkdir -p "$OUT" "$T/d/Cel"; OUT="$(readlink -f "$OUT")"
+T="$(mktemp -d /tmp/kafel-pliki-drag.XXXXXX)" || exit 1; OUT="${1:-$T/wynik}"; mkdir -p "$OUT" "$T/d/Cel"; OUT="$(readlink -f "$OUT")"
 trap 'rm -rf "$T"' EXIT
 for n in b c d e; do echo "$n" > "$T/d/$n.txt"; done
 drag() { printf '%s\n' "down $1 $2" "sleep 0.2" "glide $1 $2 $(($1 + 20)) $(($2 + 10))" "sleep 0.7" "glide $(($1 + 20)) $(($2 + 10)) $3 $4" "sleep 0.3"; [ -n "${5:-}" ] && echo "shot $5"; echo up; echo "sleep 1"; }

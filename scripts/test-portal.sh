@@ -7,7 +7,7 @@
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 KAFEL_DIR="$(readlink -f "${KAFEL_DIR:-$PWD/../Kafel}")"
-T="$(mktemp -d /tmp/kafel-pliki-portal.XXXXXX)"; OUT="${1:-$T/wynik}"; mkdir -p "$OUT" "$T/d/Kat"; OUT="$(readlink -f "$OUT")"
+T="$(mktemp -d /tmp/kafel-pliki-portal.XXXXXX)" || exit 1; OUT="${1:-$T/wynik}"; mkdir -p "$OUT" "$T/d/Kat"; OUT="$(readlink -f "$OUT")"
 rm -f "$OUT/clients.log"           # harness dopisuje do starego
 clean() {       # tylko procesy tej próby – po jej prywatnym XDG_RUNTIME_DIR
     for p in $(pgrep -u "$(id -u)"); do { tr '\0' '\n' < "/proc/$p/environ" | grep -qx "XDG_RUNTIME_DIR=$T/run" && kill "$p"; } 2>/dev/null; done

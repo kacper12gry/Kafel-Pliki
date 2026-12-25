@@ -85,7 +85,7 @@ signals:
 private:
     struct Moved { QString now, was; bool trashed = false; };
     struct UndoStep { QString text; QList<Moved> moved; };
-    struct Job { Kind kind; QStringList paths; QString dir; QList<Moved> undo; QString password; };
+    struct Job { int id; Kind kind; QStringList paths; QString dir; QList<Moved> undo; QString password; };
     class Worker;
     friend class Worker;
 
@@ -100,7 +100,8 @@ private:
     double m_progress = -1;
     QList<UndoStep> m_undo;
 
-    std::atomic_bool m_cancel { false };
+    int m_lastJob = 0;
+    std::atomic_int m_cancelled { 0 };                                        // przerwane są prace do tego numeru; zlecone później działają
     std::atomic_bool m_quit { false };
     QMutex m_mutex;
     QWaitCondition m_answered;

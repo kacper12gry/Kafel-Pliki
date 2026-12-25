@@ -295,14 +295,52 @@ private slots:
     {
         for (int i = 0; i < 40; ++i) put(d + "/a/x/" + QString::number(i), QByteArray(3 << 20, char(i)));
         FileOps o;
-        o.copy({ d + "/a/x" }, d + "/b");
-        QTRY_VERIFY(!ls(d + "/b").isEmpty());
-        o.cancel();
-        wait(o);
-        for (const QString &n : ls(d + "/b/x")) QVERIFY2(!n.endsWith(".part") && QFileInfo(d + "/b/x/" + n).size() == 3 << 20, qPrintable(n));
+        QSignalSpy s(&o, &FileOps::finished);
+        int part = 0;
+        for (int round = 0; round < 10; ++round) {                      // różne chwile: na btrfs kopia całości trwa kilka ms
+            const QString to = d + "/b" + QString::number(round);
+            QVERIFY(QDir().mkpath(to));
+            o.copy({ d + "/a/x" }, to);
+            QTest::qSleep(round);
+            o.cancel();
+            QTRY_COMPARE_WITH_TIMEOUT(s.count(), round + 1, 10000);
+            const QStringList got = QDir(to + "/x").exists() ? ls(to + "/x") : QStringList();
+            part += !got.isEmpty() && got.size() < 40;
+            for (const QString &n : got) QVERIFY2(!n.endsWith(".part") && QFileInfo(to + "/x/" + n).size() == 3 << 20, qPrintable(n));
+            QVERIFY(QDir(to).removeRecursively());
+        }
+        if (!part) qWarning("żadna próba nie trafiła w środek kopiowania");
         QCOMPARE(ls(d + "/a/x").size(), 40);
         o.copy({ d + "/a/x/1" }, d + "/b");                             // po przerwaniu następna operacja działa
         QCOMPARE(wait(o), QStringList());
+    }
+
+    // zlecone zaraz po „Przerwij”, gdy przerwana praca jeszcze się kończy (tu: czeka na odpowiedź; na co dzień pendrive dopisuje dane)
+    void orderedRightAfterCancel()
+    {
+        put(d + "/a/1", "nowy"); put(d + "/b/1", "stary"); put(d + "/a/y", "y"); put(d + "/a/z", "z");
+        FileOps o;
+        QSignalSpy s(&o, &FileOps::finished);
+        connect(&o, &FileOps::conflict, &o, [&] { o.cancel(); o.copy({ d + "/a/z" }, d + "/b"); });
+        o.copy({ d + "/a/1" }, d + "/b");
+        o.copy({ d + "/a/y" }, d + "/b");                               // czekało w kolejce – przerwane razem z pierwszą
+        QTRY_COMPARE_WITH_TIMEOUT(s.count(), 3, 10000);
+        QCOMPARE(get(d + "/b/1"), QByteArray("stary"));
+        QVERIFY(!QFile::exists(d + "/b/y"));
+        QCOMPARE(get(d + "/b/z"), QByteArray("z"));
+    }
+
+    void cancelledQuestionKeepsQueue()
+    {
+        put(d + "/a/1", "nowy"); put(d + "/b/1", "stary"); put(d + "/a/2", "2");
+        FileOps o;
+        QSignalSpy s(&o, &FileOps::finished);
+        connect(&o, &FileOps::conflict, &o, [&] { o.answer(FileOps::Cancel, false); });
+        o.copy({ d + "/a/1" }, d + "/b");
+        o.copy({ d + "/a/2" }, d + "/b");
+        QTRY_COMPARE_WITH_TIMEOUT(s.count(), 2, 10000);
+        QCOMPARE(get(d + "/b/1"), QByteArray("stary"));
+        QCOMPARE(get(d + "/b/2"), QByteArray("2"));
     }
 
     void trashOnDisks()

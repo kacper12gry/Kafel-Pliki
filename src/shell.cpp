@@ -184,7 +184,7 @@ void Shell::measure(const QStringList &paths)
 {
     stopMeasuring();
     m_stop = std::make_shared<std::atomic_bool>(false);
-    m_measured = QStringLiteral("obliczanie…");
+    m_measured = tl("obliczanie…");
     emit measuredChanged();
     m_pool.start([this, paths, stop = m_stop] {
         qint64 size = 0;

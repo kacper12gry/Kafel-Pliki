@@ -4,8 +4,9 @@
 # Wymaga: build-host/, kio-fuse, python3-gobject. Użycie: scripts/test-network.sh [katalog-na-zrzuty]
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
+SHOTS="${1:-}"; [ -z "$SHOTS" ] || { mkdir -p "$SHOTS"; SHOTS="$(readlink -f "$SHOTS")"; }
 [ -x /usr/libexec/kio-fuse ] || { echo "POMINIĘTO: brak kio-fuse"; exit 0; }
-T="$(mktemp -d /tmp/kafel-pliki-siec.XXXXXX)"; mkdir -p "$T/run" "$T/srv/Kat" "$T/services"; chmod 700 "$T/run"; echo ala > "$T/srv/a.txt"
+T="$(mktemp -d /tmp/kafel-pliki-siec.XXXXXX)" || exit 1; mkdir -p "$T/run" "$T/srv/Kat" "$T/services"; chmod 700 "$T/run"; echo ala > "$T/srv/a.txt"
 clean() {       # tylko procesy i montowania tej próby
     for m in $(findmnt -rno TARGET | grep "^$T/"); do fusermount3 -u "$m" 2>/dev/null || fusermount3 -uz "$m"; done
     for p in $(pgrep -u "$(id -u)"); do { tr '\0' '\n' < "/proc/$p/environ" | grep -qx "XDG_RUNTIME_DIR=$T/run" && kill "$p"; } 2>/dev/null; done
@@ -20,7 +21,7 @@ cat > "$T/bus.conf" <<EOF
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>
 EOF
 export SRV="$T/srv" T
-env -u WAYLAND_DISPLAY -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$T/run" HOME="$T" KAFEL_PLIKI_SHOTS="${1:-}" KAFEL_PLIKI_NET=1 KAFEL_PLIKI_SRV="$SRV" \
+env -u WAYLAND_DISPLAY -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$T/run" HOME="$T" KAFEL_PLIKI_SHOTS="$SHOTS" KAFEL_PLIKI_NET=1 KAFEL_PLIKI_SRV="$SRV" \
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software dbus-run-session --config-file="$T/bus.conf" -- bash -c '
         python3 tests/dav.py "$SRV" 18123 "jan:sekret &?#a" > "$T/dav.log" 2>&1 & D=$!
         python3 tests/secrets.py "$T/portfel" > "$T/portfel.log" 2>&1 & P=$!

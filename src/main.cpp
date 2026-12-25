@@ -10,8 +10,19 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <thread>
+
+// Koniec programu nie może wisieć na zawieszonym dysku sieciowym: wątek, który z niego czyta, potrafi nie wrócić nigdy,
+// a sprzątanie na niego czeka – program bez okna zostałby w tle na zawsze (a program, który prosił o plik – bez odpowiedzi).
+static int leave(int code, int seconds)
+{
+    std::thread([=] { std::this_thread::sleep_for(std::chrono::seconds(seconds)); std::_Exit(code); }).detach();
+    return code;
+}
 
 // Okno wyboru: prośba na wejściu, odpowiedź na wyjściu (chooser.h)
 static int choose(QGuiApplication &app)
@@ -32,7 +43,7 @@ static int choose(QGuiApplication &app)
         QCoreApplication::exit(0);
     });
     Foreign::setParent(pliki.window(), request.value(QLatin1String("parent")).toString());
-    return app.exec();
+    return leave(app.exec(), 1);                                  // odpowiedź już poszła
 }
 
 int main(int argc, char *argv[])
@@ -58,5 +69,5 @@ int main(int argc, char *argv[])
     QDir::setCurrent(Places::home());       // inaczej program blokowałby wysunięcie dysku, z którego go uruchomiono
     App pliki(path, select);
     if (!pliki.window()) return 1;
-    return app.exec();
+    return leave(app.exec(), 10);                                 // przerwane kopiowanie ma czas posprzątać po sobie
 }

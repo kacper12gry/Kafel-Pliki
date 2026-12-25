@@ -125,7 +125,7 @@ public:
 private:
     bool m_locked = false;                                      // ostatnie narzędzie trafiło na szyfrowanie
     QString m_password;                                         // ostatnio podane
-    bool stopped() const { return !m_cleaning && (q->m_cancel || q->m_quit); }
+    bool stopped() const { return !m_cleaning && (m_job.id <= q->m_cancelled || q->m_quit); }
     void fail(const QString &path, const QString &reason) { errors << QStringLiteral("%1: %2").arg(nameOf(path), reason); }
 
     void tick(const QString &name, bool now = false)
@@ -205,7 +205,7 @@ private:
         int a = stopped() ? int(Cancel) : q->m_answer;
         if (a == Replace && !canReplace) a = Skip;
         if (q->m_forAll && a != Cancel) remembered = a;
-        if (a == Cancel) q->m_cancel = true;
+        if (a == Cancel) q->m_cancelled = qMax(int(q->m_cancelled), m_job.id);     // tylko ta praca, nie następne w kolejce
         return a;
     }
 
@@ -727,11 +727,11 @@ QString FileOps::trashTopOf(const QString &path)
 void FileOps::start(Kind kind, const QStringList &paths, const QString &dir, const QList<Moved> &undo, const QString &password)
 {
     if (paths.isEmpty() && kind != EmptyTrash && kind != Undo) return;
-    if (m_jobs++ == 0) m_cancel = false;
+    ++m_jobs;
     emit progressChanged();
-    m_pool.start([this, job = Job { kind, paths, dir, undo, password }] {
+    m_pool.start([this, job = Job { ++m_lastJob, kind, paths, dir, undo, password }] {
         Worker w(this, job);
-        if (!m_cancel && !m_quit) w.run();
+        if (job.id > m_cancelled && !m_quit) w.run();
         if (m_quit) return;
         QMetaObject::invokeMethod(this, [this, job, r = w.results, e = w.errors, m = w.moved] { done(job, r, e, m); }, Qt::QueuedConnection);
     });
@@ -774,7 +774,8 @@ void FileOps::undo()
 
 void FileOps::cancel()
 {
-    m_cancel = true;
+    QMutexLocker lock(&m_mutex);
+    m_cancelled = m_lastJob;
     m_answered.wakeAll();
 }
 
