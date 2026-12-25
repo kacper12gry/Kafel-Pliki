@@ -64,6 +64,7 @@ systemu, wyłącza **Ikony Kafla** w menu widoku.
 | Plik | Co robi |
 |---|---|
 | `src/fileops.*` | kopiowanie, przenoszenie, kosz, usuwanie, archiwa, cofanie – w osobnym wątku; zasady bezpieczeństwa danych na początku nagłówka |
+| `src/taskbarprogress.*` | postęp kopiowania na ikonie paska zadań (sygnał `com.canonical.Unity.LauncherEntry`: Kafel, Plasma) |
 | `src/foldermodel.*` | zawartość katalogu, odświeżanie (inotify), sortowanie, filtr, szukanie, zaznaczenie |
 | `src/apps.*` | programy i domyślne programy (`.desktop`, `mimeapps.list`), uruchamianie |
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |

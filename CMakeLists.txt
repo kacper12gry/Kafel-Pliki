@@ -35,6 +35,7 @@ qt_add_qml_module(pliki
         src/network.h src/network.cpp
         src/secrets.h src/secrets.cpp
         src/fileops.h src/fileops.cpp
+        src/taskbarprogress.h src/taskbarprogress.cpp
         src/folderlook.h src/folderlook.cpp
         src/foldermodel.h src/foldermodel.cpp
         src/thumbs.h src/thumbs.cpp

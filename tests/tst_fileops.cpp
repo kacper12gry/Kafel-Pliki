@@ -1,6 +1,7 @@
 #include "home.h"
 #include "fileops.h"
 #include "folderlook.h"
+#include "taskbarprogress.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -55,6 +56,29 @@ private slots:
         QCOMPARE(QFileInfo(d + "/b/x/plik ąę.txt").lastModified(), when);
         QCOMPARE(ls(d + "/b/x").size(), 5);          // żadnych plików tymczasowych
         QCOMPARE(ls(d + "/a/x").size(), 5);
+    }
+
+    void taskbarProgress()
+    {
+        TaskbarProgress bar(nullptr);
+        QList<QVariantMap> sent;
+        bar.send = [&sent](const QVariantMap &p) { sent << p; };
+        const auto shown = [](double v) { return QVariantMap { { QStringLiteral("progress"), v }, { QStringLiteral("progress-visible"), true } }; };
+        const QVariantMap hidden { { QStringLiteral("progress-visible"), false } };
+        bar.delayMs = 60000;                                   // krótka operacja: nic
+        bar.update(true, 0.5);
+        bar.update(false, -1);
+        QCOMPARE(sent, QList<QVariantMap>());
+        bar.delayMs = 0;
+        for (double p : { -1.0, 0.1, 0.101, 0.109, 0.25, 1.0 }) bar.update(true, p);
+        bar.update(false, -1);
+        bar.update(false, -1);
+        QCOMPARE(sent, QList<QVariantMap>({ shown(0.1), shown(0.25), shown(1), hidden }));
+        // opóźnienie liczy się od początku każdej operacji
+        sent.clear();
+        bar.delayMs = 60000;
+        bar.update(true, 0.5);
+        QCOMPARE(sent, QList<QVariantMap>());
     }
 
     void folderLookTravels()

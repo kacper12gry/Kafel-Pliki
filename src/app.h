@@ -9,6 +9,7 @@
 #include "network.h"
 #include "places.h"
 #include "shell.h"
+#include "taskbarprogress.h"
 
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -30,6 +31,7 @@ public:
     Network network;
     Disks disks;
     FileOps ops;
+    TaskbarProgress taskbar { &ops };
     FolderLook look;
     FolderModel folder, second;     // drugi panel (pusty, gdy schowany)
     QQmlApplicationEngine engine;
