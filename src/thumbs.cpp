@@ -1,4 +1,5 @@
 #include "thumbs.h"
+#include "network.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -10,6 +11,7 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <memory>
+#include <sys/xattr.h>
 
 static std::atomic_bool s_quit { false };       // zamykanie programu nie czeka na ffmpeg (jeden dostawca naraz)
 
@@ -89,6 +91,30 @@ QImage ThumbProvider::make(const QString &path, const QString &kind, const QSize
     return {};
 }
 
+QImage ThumbProvider::fromPhone(const QString &path, const QString &kind, const QSize &box)
+{
+    QByteArray data(64 << 10, Qt::Uninitialized);
+    const ssize_t n = ::getxattr(QFile::encodeName(path).constData(), "user.kafel.thumbnail", data.data(), size_t(data.size()));
+    if (n <= 0) return {};
+    QImage im = QImage::fromData(data.left(n));
+    if (im.isNull()) return {};
+    if (kind == QLatin1String("image")) {
+        // Miniatura zapisana w zdjęciu nie jest obrócona, a obrót zna tylko nagłówek zdjęcia (kilkadziesiąt kB). Telefon mógł ją
+        // jednak już obrócić – widać to po proporcjach.
+        QImageReader head(path);
+        const QImageIOHandler::Transformations turn = head.transformation();
+        const QSize full = head.size();
+        const bool quarter = turn & QImageIOHandler::TransformationRotate90;
+        const bool done = quarter && full.isValid() && (full.width() > full.height()) != (im.width() > im.height());
+        if (turn != QImageIOHandler::TransformationNone && !done) {
+            if (turn & QImageIOHandler::TransformationMirror) im = im.transformed(QTransform().scale(-1, 1));
+            if (turn & QImageIOHandler::TransformationFlip) im = im.transformed(QTransform().scale(1, -1));
+            if (quarter) im = im.transformed(QTransform().rotate(90));
+        }
+    }
+    return im.width() > box.width() || im.height() > box.height() ? im.scaled(box, Qt::KeepAspectRatio, Qt::SmoothTransformation) : im;
+}
+
 static QByteArray uri(const QString &path) { return QUrl::fromLocalFile(path).toEncoded(); }
 
 QString ThumbProvider::cachePath(const QString &path)
@@ -120,7 +146,16 @@ QImage ThumbProvider::load(const QString &path, qint64 time, const QString &kind
     }
     // mały obrazek szybciej policzyć niż zapisywać
     const bool keep = fits && cacheable(path) && (kind != QLatin1String("image") || QFileInfo(path).size() > (300 << 10));
-    QImage im = make(path, kind, keep ? large : box, stop);
+    QImage im;
+    if (Network::phone(path)) {
+        // duży podgląd zdjęcia – z całego pliku; na liście tylko małe obrazy, którym telefon nie zrobił miniatury
+        const bool preview = box.width() > 512 || box.height() > 512, image = kind == QLatin1String("image");
+        if (preview && image) im = make(path, kind, box, stop);
+        if (im.isNull() && !stop) im = fromPhone(path, kind, box);
+        if (im.isNull() && !stop && !preview && image && QFileInfo(path).size() <= (4 << 20)) im = make(path, kind, box, stop);
+    } else {
+        im = make(path, kind, keep ? large : box, stop);
+    }
     if (stop) return {};
     if (im.isNull()) {
         QMutexLocker l(&m_mutex);

@@ -18,6 +18,8 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &want) override;
 
     static QImage make(const QString &path, const QString &kind, const QSize &box, const std::atomic_bool &stop);
+    // Miniatura gotowa w telefonie albo aparacie, bez pobierania pliku (atrybut z kafel-mtp); pusta, gdy jej nie ma
+    static QImage fromPhone(const QString &path, const QString &kind, const QSize &box);
     static QString cachePath(const QString &path);
     static bool cacheable(const QString &path);
 

@@ -162,8 +162,9 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     {
         const char *kind = e.mime.startsWith(QLatin1String("image/")) && e.size <= (64 << 20) ? "image"
                          : e.mime.startsWith(QLatin1String("video/")) ? "video" : e.mime == QLatin1String("application/pdf") ? "pdf" : nullptr;
-        // z sieci miniatura to pobranie całego pliku: tylko małe obrazy
-        if (kind && Network::remote(e.path) && (*kind != 'i' || e.size > (4 << 20))) kind = nullptr;
+        // z sieci miniatura to pobranie całego pliku: tylko małe obrazy. Telefon ma własne, gotowe (ThumbProvider::fromPhone).
+        if (kind && Network::phone(e.path)) kind = *kind == 'p' ? nullptr : kind;
+        else if (kind && Network::remote(e.path) && (*kind != 'i' || e.size > (4 << 20))) kind = nullptr;
         return e.dir || !kind || e.size == 0 ? QString()
              : QStringLiteral("image://thumb/%1/%2/%3").arg(QString::fromLatin1(e.path.toUtf8().toHex())).arg(e.time).arg(QLatin1String(kind));
     }

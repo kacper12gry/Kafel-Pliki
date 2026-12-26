@@ -87,7 +87,13 @@ bool Network::isAddress(const QString &typed)
 bool Network::remote(const QString &path)
 {
     static const QString run = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    return !run.isEmpty() && (path.startsWith(run + QStringLiteral("/kio-fuse-")) || path.startsWith(run + QStringLiteral("/kafel-mtp/")));
+    return !run.isEmpty() && (path.startsWith(run + QStringLiteral("/kio-fuse-")) || phone(path));
+}
+
+bool Network::phone(const QString &path)
+{
+    static const QString run = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    return !run.isEmpty() && path.startsWith(run + QStringLiteral("/kafel-mtp/"));
 }
 
 QVariantMap Network::split(const QString &id)

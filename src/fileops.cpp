@@ -13,11 +13,15 @@
 #include <QUrl>
 
 #include <cerrno>
+#include <cstdlib>
+#include <functional>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
+#include <thread>
 #include <unistd.h>
 
 namespace {
@@ -301,20 +305,54 @@ private:
         const QByteArray tmp = tempName(target);
         const int out = ::open(tmp.constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
         if (out < 0) { const int e = errno; ::close(in); return e == EEXIST ? EIO : e; }
-        int e = pump(in, out, nameOf(src));
+        char none[32];
+        const bool phone = ::fgetxattr(out, kSent, none, sizeof none) > 0;
+        int e = pump(in, out, nameOf(src), phone ? 10 : 1);
         if (!e) {
             ::fchmod(out, s.st_mode & 0777);                                // bez setuid/setgid
             const timespec times[2] = { s.st_atim, s.st_mtim };
             ::futimens(out, times);
-            if (sync && ::fsync(out) != 0) e = errno;                       // zaraz usuniemy źródło
         }
         ::close(in);
-        if (::close(out) != 0 && !e) e = errno;
+        const auto finish = [&] {
+            if (!e && sync && ::fsync(out) != 0) e = errno;                 // zaraz usuniemy źródło
+            if (::close(out) != 0 && !e) e = errno;
+        };
+        if (phone && !e) sending(tmp, nameOf(src), s.st_size, finish); else finish();
         if (e) { ::unlink(tmp.constData()); return e; }
         return place(tmp, target, replace);
     }
 
-    int pump(int in, int out, const QString &name)
+    // Telefon dostaje plik dopiero przy zamknięciu (kafel-mtp), a to trwa najdłużej: zapis do bufora na dysku liczy się za
+    // jedną dziesiątą pliku, reszta przybywa z tym, co naprawdę poszło kablem.
+    static constexpr const char *kSent = "user.kafel.sent";
+    void sending(const QByteArray &file, const QString &name, qint64 size, const std::function<void()> &finish)
+    {
+        const qint64 before = m_done, rest = size - size / 10;
+        std::atomic_bool over { false };
+        QMutex mutex;
+        QWaitCondition wake;
+        std::thread watch([&] {                                             // ten wątek stoi w tym czasie w close()
+            QMutexLocker l(&mutex);
+            while (!over) {
+                wake.wait(&mutex, 200);
+                if (over) break;
+                char b[32] = {};
+                l.unlock();
+                const bool ok = ::getxattr(file.constData(), kSent, b, sizeof b - 1) > 0;
+                l.relock();
+                if (ok && size > 0) m_done = qMax(m_done, before + qint64(double(rest) * qMin(1.0, std::atof(b) / double(size))));
+                tick(name);
+            }
+        });
+        finish();
+        { QMutexLocker l(&mutex); over = true; }
+        wake.wakeAll();
+        watch.join();
+        m_done = before + rest;
+    }
+
+    int pump(int in, int out, const QString &name, int part = 1)
     {
         bool kernel = true, any = false;
         QByteArray buf;
@@ -340,7 +378,7 @@ private:
             }
             if (n == 0) return 0;
             any = true;
-            m_done += n;
+            m_done += n / part;
             tick(name);
         }
     }

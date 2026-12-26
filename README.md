@@ -77,7 +77,8 @@ Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj
 angielskie tłumaczenie w `i18n/en.json` (zasady: README w Kafel-Ui, braków pilnuje test `i18n`). Język jak w Kaflu: Ustawienia → Język i region.
 
 Nośniki i partycje dysków wbudowanych (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla. Telefony i aparaty
-montuje program `kafel-mtp` z Kafla; bez niego nie ma ich na liście. Formatowanie i zmiany partycji otwierają Zarządzanie partycjami KDE.
+montuje program `kafel-mtp` z Kafla; bez niego nie ma ich na liście. Miniatury zdjęć i filmów daje sam telefon,
+bez pobierania plików, a postęp kopiowania na telefon liczy to, co naprawdę zostało wysłane. Formatowanie i zmiany partycji otwierają Zarządzanie partycjami KDE.
 
 Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 
