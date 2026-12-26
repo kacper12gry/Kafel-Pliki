@@ -40,7 +40,7 @@ FocusScope {
         var own = e.source !== null
         if (paths.indexOf(target) >= 0) return                      // katalog upuszczony na samego siebie
         var fromTrash = own && win.dragFrom && win.dragFrom.trash   // skąd, nie dokąd: mogą to być różne panele
-        if (target === "trash") { if (own && !fromTrash) FileOps.trash(paths) }
+        if (target === "trash") { if (own && !fromTrash && !Network.remote(paths[0])) FileOps.trash(paths) }
         else if (fromTrash) FileOps.move(paths, target)
         else FileOps.drop(paths, target, own, Shell.copyKeyHeld())
     }

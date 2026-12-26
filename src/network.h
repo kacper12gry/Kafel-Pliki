@@ -23,6 +23,7 @@ public:
     static Address parse(const QString &typed);                         // smb://nas/filmy, \\nas\filmy, nas/filmy, https://…
     static QString labelOf(const QUrl &url);
     Q_INVOKABLE static bool isAddress(const QString &typed);            // wpisane w pasku ścieżki: adres czy ścieżka
+    // udział sieciowy albo telefon: bez kosza, odczyt potrafi trwać – nigdy w wątku okna
     Q_INVOKABLE static bool remote(const QString &path);
     Q_INVOKABLE static QVariantMap split(const QString &id);            // { address, user } – pola okna łączenia
     Q_INVOKABLE bool available() const;                                 // jest kio-fuse

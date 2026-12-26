@@ -9,10 +9,12 @@ Rectangle {
     // nośniki z UDisks2 (także niezamontowane, z wysuwaniem) zamiast samych punktów montowania
     readonly property var entries: {
         var vols = [], known = {}
-        for (var d of Disks.drives) for (var v of d.volumes) {
+        // partycje dysków wbudowanych za wymiennymi; odmontowuje się je pojedynczo, więc „dyskiem” jest sama partycja
+        for (var [list, inside] of [[Disks.drives, false], [Disks.internal, true]]) for (var d of list) for (var v of d.volumes) {
             if (v.path) known[v.path] = true
-            vols.push({ path: v.path, label: v.label, kind: "volume", icon: v.locked ? "lock" : ({ usb: "usb", card: "card", optical: "optical" })[d.kind] || "disk",
-                        volume: v.id, drive: d.id, busy: d.busy, mounted: v.mounted, detail: v.detail })
+            vols.push({ path: v.path, label: v.label, kind: "volume", icon: v.locked ? "lock" : ({ usb: "usb", card: "card", optical: "optical", phone: "phone", camera: "camera" })[d.kind] || "disk",
+                        volume: v.id, drive: inside ? v.id : d.id, internal: inside, phone: d.kind === "phone" || d.kind === "camera", blank: v.blank,
+                        ejectable: inside ? v.mounted : d.ejectable, busy: d.busy, mounted: v.mounted, detail: v.detail })
         }
         return Places.items.filter(i => (i.kind !== "disk" || !known[i.path]) && (i.kind !== "trash" || !win.choosing)).concat(vols)
             .concat(Network.places.map(n => ({ path: n.path, label: n.label, kind: "network", icon: "network", server: n.id, busy: n.busy, mounted: n.path !== "" })))
@@ -52,10 +54,11 @@ Rectangle {
                 onClicked: (m) => {
                     if (m.button === Qt.MiddleButton) { if (row.modelData.path) win.newTab(row.modelData.path, true); return }
                     var p = mapToItem(null, m.x, m.y), d = row.modelData, items = [
-                        { id: "open", label: qsTr("Otwórz"), icon: "folder", run: () => side.visit(d) },
+                        { id: "open", label: qsTr("Otwórz"), icon: "folder", enabled: !d.blank, run: () => side.visit(d) },
                         { id: "tab", label: qsTr("Otwórz w nowej karcie"), icon: "plus", enabled: d.path !== "", run: () => win.newTab(d.path, false) },
                         { id: "window", label: qsTr("Otwórz w nowym oknie"), icon: "external", enabled: d.path !== "", run: () => Apps.newWindow(d.path) }]
-                    if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: qsTr("Wysuń"), icon: "eject", enabled: !d.busy, run: () => win.eject(d.drive) })
+                    if (d.kind === "volume") items.push({ separator: true }, { header: true, label: d.detail }, { id: "eject", label: d.internal ? qsTr("Odmontuj") : d.phone ? qsTr("Odłącz") : qsTr("Wysuń"), icon: "eject", enabled: !d.busy && d.ejectable, run: () => win.eject(d.drive) })
+                    if (d.kind === "volume" && !d.phone) items.push({ id: "partitions", label: qsTr("Zarządzaj partycjami…"), icon: "storage", run: () => Disks.partition(d.volume) })
                     if (d.kind === "bookmark") items.push({ separator: true }, { id: "remove", label: qsTr("Usuń z ulubionych"), icon: "close", run: () => Places.removeBookmark(d.path) })
                     if (d.kind === "network") items.push({ separator: true }, { header: true, label: Network.split(d.server).address }, { id: "forget", label: qsTr("Usuń z listy"), icon: "close", run: () => Network.forget(d.server) })
                     if (d.kind === "trash") items.push({ separator: true }, { id: "empty", label: qsTr("Opróżnij kosz"), icon: "delete", danger: true, run: () => win.emptyTrash() })
@@ -65,7 +68,7 @@ Rectangle {
             }
             Button {
                 id: ej
-                visible: row.modelData.kind === "volume"
+                visible: row.modelData.kind === "volume" && row.modelData.ejectable
                 anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: nav.verticalCenter
                 kind: "subtle"; icon: "eject"; enabled: !row.modelData.busy
                 onClicked: win.eject(row.modelData.drive)

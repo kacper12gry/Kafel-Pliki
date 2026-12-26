@@ -76,7 +76,8 @@ systemu, wyłącza **Ikony Kafla** w menu widoku.
 Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i napisy w kodzie po polsku;
 angielskie tłumaczenie w `i18n/en.json` (zasady: README w Kafel-Ui, braków pilnuje test `i18n`). Język jak w Kaflu: Ustawienia → Język i region.
 
-Nośniki (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla.
+Nośniki i partycje dysków wbudowanych (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla. Telefony i aparaty
+montuje program `kafel-mtp` z Kafla; bez niego nie ma ich na liście. Formatowanie i zmiany partycji otwierają Zarządzanie partycjami KDE.
 
 Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 

@@ -106,7 +106,7 @@ Window {
     }
     function trashSelected() {
         if (choosing) return
-        if (win.folder.trash || Network.remote(win.folder.path)) deleteSelected()        // na serwerze nie ma kosza
+        if (win.folder.trash || Network.remote(win.folder.path)) deleteSelected()        // na serwerze i w telefonie nie ma kosza
         else if (win.folder.selectedCount) FileOps.trash(win.folder.selected)
     }
     function deleteSelected() {
@@ -192,6 +192,8 @@ Window {
         function onUnlockFailed(volume, message) { dialogs.unlockFailed(message) }
         function onWriting(drive, name) { win.notify("info", qsTr("Kończę zapis na „%1”. Nie odłączaj go jeszcze.").arg(name)) }
         function onEjected(name) { win.notify("success", qsTr("Można odłączyć „%1”.").arg(name)) }
+        function onUnmounted(name) { win.notify("success", qsTr("Odmontowano „%1”.").arg(name)) }
+        function onAttention(title, message) { win.notify("info", title + ". " + message) }
         function onFailed(title, message) { dialogs.ask({ title: title, text: message, accept: qsTr("Zamknij"), only: true, action: () => {} }) }
     }
     function eject(drive) {

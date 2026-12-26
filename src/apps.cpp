@@ -321,6 +321,7 @@ QString Apps::openTerminal(const QString &dir)
     return detached(t.at(0), args, dir) ? QString() : tl("Nie udało się uruchomić terminala.");
 }
 
+void Apps::run(const QString &command) { QStringList a = QProcess::splitCommand(command); if (!a.isEmpty()) { const QString p = a.takeFirst(); detached(p, a, {}); } }
 void Apps::newWindow(const QString &dir) { detached(QCoreApplication::applicationFilePath(), { dir }, {}); }
 
 // Tylko jedna linia w ~/.config/mimeapps.list; reszta pliku zostaje bez zmian

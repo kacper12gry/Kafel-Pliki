@@ -32,7 +32,17 @@ App::App(const QString &path, const QString &select, const QJsonObject &choose)
     qmlRegisterSingletonInstance(uri, 1, 0, "Apps", &apps);
     qmlRegisterSingletonInstance(uri, 1, 0, "Places", &places);
     qmlRegisterSingletonInstance(uri, 1, 0, "Network", &network);
-    QObject::connect(&network, &Network::changed, &places, [this] { places.network = network.roots(); });
+    const auto roots = [this] {     // miejsca, od których zaczyna się ścieżka nad plikami
+        QHash<QString, QString> r = network.roots();
+        for (const QVariant &d : disks.drives()) {
+            const QVariantMap v = d.toMap().value(QStringLiteral("volumes")).toList().value(0).toMap();
+            if (const QString p = v.value(QStringLiteral("path")).toString(); Network::remote(p)) r.insert(p, v.value(QStringLiteral("label")).toString());
+        }
+        places.network = r;
+    };
+    QObject::connect(&network, &Network::changed, &places, roots);
+    QObject::connect(&disks, &Disks::changed, &places, roots);
+    QObject::connect(&disks, &Disks::partitionsWanted, &apps, [this](const QString &command) { apps.run(command); });
     qmlRegisterSingletonInstance(uri, 1, 0, "FileOps", &ops);
     qmlRegisterSingletonInstance(uri, 1, 0, "FolderLook", &look);
     qmlRegisterSingletonInstance(uri, 1, 0, "Folder", &folder);

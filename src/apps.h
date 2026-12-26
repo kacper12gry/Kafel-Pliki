@@ -29,6 +29,7 @@ public:
     Q_INVOKABLE bool setDefault(const QString &mime, const QString &id);
     Q_INVOKABLE QString openTerminal(const QString &dir);
     Q_INVOKABLE void newWindow(const QString &dir);
+    static void run(const QString &command);                                  // gotowe polecenie z Disks
 
     static QStringList splitExec(const QString &exec);
     static QList<Command> commands(const App &app, const QStringList &paths);

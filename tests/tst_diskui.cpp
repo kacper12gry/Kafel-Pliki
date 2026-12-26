@@ -39,6 +39,13 @@ public:
         auto &c = o[QDBusObjectPath(R + "block_devices/sdb1")];
         c[S + "Block"] = block(R + "drives/t", "Sejf");
         c[S + "Encrypted"] = { { "CleartextDevice", obj(unlocked ? R + "block_devices/dm_2d0" : "/") } };
+        o[QDBusObjectPath(R + "drives/n")][S + "Drive"] = QVariantMap { { "Model", "WD" } };        // dysk wbudowany: partycja systemu i Windows
+        for (const char *id : { "nvme0n1p3", "nvme0n1p4" }) {
+            auto &n = o[QDBusObjectPath(R + "block_devices/" + id)];
+            n[S + "Block"] = block(R + "drives/n", id[8] == '3' ? "fedora" : "Windows"); n[S + "Block"]["HintSystem"] = true;
+            n[S + "Filesystem"] = id[8] == '3' ? QVariantMap { { "MountPoints", QVariant::fromValue(QByteArrayList { QByteArray("/\0", 2) }) } } : fs(id);
+            n[S + "Partition"] = QVariantMap { { "Type", "" } };
+        }
         if (unlocked) { auto &d = o[QDBusObjectPath(R + "block_devices/dm_2d0")]; d[S + "Block"] = block("/", "Sejf", R + "block_devices/sdb1"); d[S + "Filesystem"] = fs("dm_2d0"); }
         return o;
     }
@@ -47,7 +54,7 @@ public:
         const QString id = m.path().section('/', -1), what = m.member();
         if (what == "GetManagedObjects") return c.send(m.createReply(QVariant::fromValue(objects())));
         log << what + " " + id;
-        if (what == "Mount") { mounts[id] = base + (id == "sda1" ? "/Zdjęcia" : "/Sejf"); put(mounts[id] + "/plik.txt"); return c.send(m.createReply(mounts[id])); }
+        if (what == "Mount") { mounts[id] = base + (id == "sda1" ? "/Zdjęcia" : id == "nvme0n1p4" ? "/Windows" : "/Sejf"); put(mounts[id] + "/plik.txt"); return c.send(m.createReply(mounts[id])); }
         if (what == "Unmount") {
             if (busy) return c.send(m.createErrorReply("org.freedesktop.UDisks2.Error.DeviceBusy", "target is busy"));
             QDir(mounts.take(id)).removeRecursively();
@@ -106,6 +113,20 @@ private slots:
         click(0);
         QTRY_COMPARE(app->folder.path(), h + "/media/Zdjęcia");
         QTRY_COMPARE(app->folder.count(), 1);
+    }
+    void builtIn()                                                           // sama partycja: odmontowanie bez wysuwania dysku
+    {
+        QCOMPARE(app->disks.internal().size(), 1);
+        fake.log.clear();
+        click(2);
+        QTRY_COMPARE(app->folder.path(), h + "/media/Windows");
+        QTest::qWait(400);
+        click(2, true);
+        QTRY_COMPARE(fake.log, QStringList({ "Mount nvme0n1p4", "Unmount nvme0n1p4" }));
+        QTRY_COMPARE(app->folder.path(), h);
+        QVERIFY(!dialog());
+        click(0);
+        QTRY_COMPARE(app->folder.path(), h + "/media/Zdjęcia");
     }
     void busyThenEject()
     {
