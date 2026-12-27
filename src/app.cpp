@@ -5,7 +5,9 @@
 #include "iconprovider.h"
 #include "icontheme.h"
 
+#include <QDir>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QtQml/qqmlextensionplugin.h>
 
 Q_IMPORT_QML_PLUGIN(Kafel_UiPlugin)
@@ -21,7 +23,7 @@ void App::setup()
     IconTheme::setupPaths();
 }
 
-App::App(const QString &path, const QString &select, const QJsonObject &choose)
+App::App(const QString &path, const QString &select, const QJsonObject &choose, bool desktop)
 {
     chooser.setRequest(choose);
     shell.startPath = path;
@@ -29,6 +31,7 @@ App::App(const QString &path, const QString &select, const QJsonObject &choose)
     const char *uri = "KafelPliki.Core";
     qmlRegisterSingletonInstance(uri, 1, 0, "Shell", &shell);
     qmlRegisterSingletonInstance(uri, 1, 0, "Chooser", &chooser);
+    qmlRegisterSingletonInstance(uri, 1, 0, "DesktopLink", &link);
     qmlRegisterSingletonInstance(uri, 1, 0, "Apps", &apps);
     qmlRegisterSingletonInstance(uri, 1, 0, "Places", &places);
     qmlRegisterSingletonInstance(uri, 1, 0, "Network", &network);
@@ -52,9 +55,17 @@ App::App(const QString &path, const QString &select, const QJsonObject &choose)
     engine.addImageProvider(QStringLiteral("icon"), new IconProvider(QStringLiteral("text-x-generic")));
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
     engine.addImageProvider(QStringLiteral("kafel-file"), new FileIcons);
-    engine.loadFromModule("KafelPliki", "Main");
+    engine.loadFromModule("KafelPliki", desktop ? "Desktop" : "Main");
 }
 
 App::~App() = default;
+
+QString App::desktopDir()
+{
+    const QString d = QDir::cleanPath(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    if (d.isEmpty() || d == QDir::cleanPath(QDir::homePath())) return {};
+    QDir().mkpath(d);
+    return d;
+}
 
 QQuickWindow *App::window() const { return qobject_cast<QQuickWindow *>(engine.rootObjects().value(0)); }

@@ -46,6 +46,27 @@ static int choose(QGuiApplication &app)
     return leave(app.exec(), 1);                                  // odpowiedź już poszła
 }
 
+// Pulpit: uruchamia go Kafel (desktoplink.h)
+static int desktop(QGuiApplication &app)
+{
+    const QString dir = App::desktopDir();
+    if (dir.isEmpty()) return 3;                                  // nie ma czego pokazywać; Kafel nie próbuje ponownie
+    App pliki(dir, {}, {}, true);
+    if (!pliki.window()) return 1;
+    // Kafla już nie ma: trwające kopiowanie kończy się samo, pytań nie ma komu zadać
+    QObject::connect(&pliki.link, &DesktopLink::closed, &app, [&pliki] {
+        pliki.window()->hide();
+        if (!pliki.ops.busy()) { QCoreApplication::exit(0); return; }
+        QObject::connect(&pliki.ops, &FileOps::finished, qApp, [&pliki] { if (!pliki.ops.busy()) QCoreApplication::exit(0); });
+        QObject::connect(&pliki.ops, &FileOps::conflict, &pliki.ops, &FileOps::cancel);
+        QObject::connect(&pliki.ops, &FileOps::passwordNeeded, &pliki.ops, &FileOps::cancel);
+        if (pliki.window()->property("asking").toBool()) pliki.ops.cancel();
+    });
+    app.setQuitOnLastWindowClosed(false);
+    pliki.link.start();
+    return leave(app.exec(), 10);
+}
+
 int main(int argc, char *argv[])
 {
     if (argc == 2 && !std::strcmp(argv[1], "--portal")) return ChooserPortal::run(argc, argv);
@@ -54,6 +75,8 @@ int main(int argc, char *argv[])
     QGuiApplication::setApplicationVersion(QStringLiteral(PLIKI_VERSION));
 
     if (argc == 2 && !std::strcmp(argv[1], "--choose")) { QDir::setCurrent(Places::home()); return choose(app); }
+
+    if (argc == 2 && !std::strcmp(argv[1], "--desktop")) { QDir::setCurrent(Places::home()); return desktop(app); }
 
     QCommandLineParser parser;
     parser.setApplicationDescription(tl("Menedżer plików Kafla"));

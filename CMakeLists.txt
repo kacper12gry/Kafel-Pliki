@@ -30,6 +30,7 @@ qt_add_qml_module(pliki
         src/app.h src/app.cpp
         src/apps.h src/apps.cpp
         src/chooser.h src/chooser.cpp
+        src/desktoplink.h src/desktoplink.cpp
         src/foreign.h src/foreign.cpp
         src/portal.h src/portal.cpp
         src/network.h src/network.cpp
@@ -43,6 +44,7 @@ qt_add_qml_module(pliki
         src/shell.h src/shell.cpp
     QML_FILES
         qml/Main.qml
+        qml/Desktop.qml
         qml/Sidebar.qml
         qml/TabBar.qml
         qml/Pane.qml
@@ -115,6 +117,39 @@ qt_add_executable(kafel-zdjecia src/zdjecia/main.cpp)
 target_compile_definitions(kafel-zdjecia PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
 target_link_libraries(kafel-zdjecia PRIVATE zdjecia zdjeciaplugin kafeluiplugin)
 
+# Edytor tekstu: okno wyboru plików bierze z kafel-pliki --choose
+qt_add_library(edytor STATIC)
+set_source_files_properties(qml/edytor/EditorWindow.qml PROPERTIES QT_RESOURCE_ALIAS EditorWindow.qml)
+set_source_files_properties(qml/edytor/TextView.qml PROPERTIES QT_RESOURCE_ALIAS TextView.qml)
+set_source_files_properties(qml/edytor/SearchBar.qml PROPERTIES QT_RESOURCE_ALIAS SearchBar.qml)
+qt_add_qml_module(edytor
+    URI KafelEdytor
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/KafelEdytor
+    RESOURCE_PREFIX /qt/qml
+    SOURCES
+        src/edytor/textfile.h src/edytor/textfile.cpp
+        src/edytor/highlighter.h src/edytor/highlighter.cpp
+        src/edytor/document.h src/edytor/document.cpp
+        src/edytor/editor.h src/edytor/editor.cpp
+        src/edytor/editorapp.h src/edytor/editorapp.cpp
+    QML_FILES
+        qml/edytor/EditorWindow.qml
+        qml/edytor/TextView.qml
+        qml/edytor/SearchBar.qml
+)
+target_include_directories(edytor PUBLIC src/edytor)
+target_compile_options(edytor PRIVATE -Wall -Wextra)
+target_link_libraries(edytor PUBLIC pliki PRIVATE edytorplugin kafeluiplugin)
+qt_add_executable(kafel-edytor src/edytor/main.cpp)
+target_compile_definitions(kafel-edytor PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
+target_link_libraries(kafel-edytor PRIVATE edytor edytorplugin kafeluiplugin)
+
+install(TARGETS kafel-edytor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+configure_file(data/kafel-edytor.desktop.in kafel-edytor.desktop @ONLY)
+install(FILES data/kafel-edytor.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-edytor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
 install(TARGETS kafel-zdjecia RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 configure_file(data/kafel-zdjecia.desktop.in kafel-zdjecia.desktop @ONLY)
 install(FILES data/kafel-zdjecia.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
@@ -137,7 +172,7 @@ if(TARGET Qt6::Test)
     enable_testing()
     get_target_property(KAFEL_UI_SOURCES kafeluibase SOURCE_DIR)
     add_test(NAME i18n COMMAND python3 -B ${KAFEL_UI_SOURCES}/scripts/i18n.py ${CMAKE_CURRENT_SOURCE_DIR})
-    foreach(t fileops folder apps ui diskui chooser network phone)
+    foreach(t fileops folder apps ui desktop diskui chooser network phone)
         qt_add_executable(tst_${t} tests/tst_${t}.cpp)
         target_link_libraries(tst_${t} PRIVATE pliki plikiplugin kafeluiplugin Qt6::Test)
         add_test(NAME ${t} COMMAND tst_${t})
@@ -147,6 +182,10 @@ if(TARGET Qt6::Test)
     target_link_libraries(tst_zdjecia PRIVATE zdjecia zdjeciaplugin kafeluiplugin Qt6::Test)
     add_test(NAME zdjecia COMMAND tst_zdjecia)
     set_tests_properties(zdjecia PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
+    qt_add_executable(tst_edytor tests/tst_edytor.cpp)
+    target_link_libraries(tst_edytor PRIVATE edytor edytorplugin kafeluiplugin Qt6::Test)
+    add_test(NAME edytor COMMAND tst_edytor)
+    set_tests_properties(edytor PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
     # udawany telefon z testów Kafla (repozytorium obok, zbudowane); bez niego test się pomija
     target_compile_definitions(tst_phone PRIVATE KAFEL_FAKE_PHONE="${CMAKE_CURRENT_SOURCE_DIR}/../Kafel/build-host/tst_mtp")
 endif()

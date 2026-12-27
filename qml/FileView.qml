@@ -17,6 +17,9 @@ FocusScope {
         if (w < 720) return { info: size - 170, time: size - 170, size: size }
         return { info: size - 170 - 190, time: size - 170, size: size }
     }
+    // pulpit: kolumny z góry na dół; per – ile plików w kolumnie
+    property bool vertical: false
+    readonly property int per: Math.max(1, Math.floor(gv.height / gv.cellHeight))
     property int anchor: 0                                          // początek zaznaczania z Shiftem
     property int dropIndex: -1
     property string typed: ""
@@ -26,8 +29,8 @@ FocusScope {
     function setCurrent(i) { gv.currentIndex = Math.min(i, fv.folder.count - 1); anchor = gv.currentIndex; if (i >= 0) gv.positionViewAtIndex(gv.currentIndex, GridView.Contain) }
     function indexAt(x, y) {                                        // współrzędne treści
         var c = Math.floor(x / gv.cellWidth), r = Math.floor(y / gv.cellHeight)
-        if (c < 0 || c >= columns || r < 0) return -1
-        var i = r * columns + c
+        if (c < 0 || r < 0 || (vertical ? r >= per : c >= columns)) return -1
+        var i = vertical ? c * per + r : r * columns + c
         return i < fv.folder.count ? i : -1
     }
     function dropped(e, target) {
@@ -62,10 +65,11 @@ FocusScope {
             } else add(qsTr("Opróżnij kosz"), "delete", () => win.emptyTrash(), { danger: true, enabled: fv.folder.count > 0 })
         } else if (n) {
             var one = n === 1 ? fv.folder.get(fv.folder.indexOf(sel[0])) : null
-            var app = one && !one.isDir ? Apps.defaultFor(Apps.mimeOf(one.path)) : {}
+            var prog = win.desktop && one ? Apps.launcher(one.path) : {}
+            var app = one && !one.isDir && !prog.id ? Apps.defaultFor(Apps.mimeOf(one.path)) : {}
             if (app.id) add(qsTr("Otwórz w: %1").arg(app.name), "", () => win.openSelected(), { image: "image://icon/" + app.icon })
             else add(qsTr("Otwórz"), "external", () => win.openSelected())
-            if (one && one.isDir) { add(qsTr("Otwórz w nowej karcie"), "plus", () => win.newTab(one.path, false)); add(qsTr("Otwórz w nowym oknie"), "external", () => Apps.newWindow(one.path)) }
+            if (one && one.isDir) { if (!win.desktop) add(qsTr("Otwórz w nowej karcie"), "plus", () => win.newTab(one.path, false)); if (!win.desktop) add(qsTr("Otwórz w nowym oknie"), "external", () => Apps.newWindow(one.path)) }
             else add(qsTr("Otwórz za pomocą…"), "defaults", () => dialogs.openWith(sel))
             if (one) add(qsTr("Podgląd"), "search", () => dialogs.preview())
             if (fv.folder.search !== "" && one) add(qsTr("Pokaż w katalogu"), "folder", () => win.go(win.parentOf(one.path), one.path))
@@ -97,11 +101,19 @@ FocusScope {
             add(qsTr("Wklej"), "paste", () => win.paste(fv.folder.path), { enabled: Shell.canPaste && win.canCreate })
             add(qsTr("Zaznacz wszystko"), "check", () => fv.folder.selectAll(), { enabled: fv.folder.count > 0 })
             line()
+            if (win.desktop) {
+                add(qsTr("Sortuj według"), "", null, { header: true })
+                for (const [key, label] of [["name", qsTr("Nazwa")], ["type", qsTr("Typ")], ["time", qsTr("Zmieniony")], ["size", qsTr("Rozmiar")]]) add(label, "", () => win.sort(key), { checked: fv.folder.sortKey === key })
+                line()
+                add(qsTr("Otwórz w Plikach"), "folder", () => Apps.newWindow(fv.folder.path))
+                win.popMenu(x, y, items)
+                return
+            }
             add(qsTr("Otwórz terminal tutaj"), "keyboard", () => { var e = Apps.openTerminal(fv.folder.path); if (e) win.notify("error", e) })
             add(qsTr("Dodaj do ulubionych"), "defaults", () => fv.keep(fv.folder.path))
             add(qsTr("Właściwości"), "info", () => dialogs.properties([fv.folder.path]))
         }
-        dialogs.menu(x, y, items)
+        if (win.desktop) win.popMenu(x, y, items); else dialogs.menu(x, y, items)
     }
 
     // ---------- klawiatura ----------
@@ -122,10 +134,10 @@ FocusScope {
         e.accepted = true
         if (alt && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) { e.accepted = false; return }
         switch (e.key) {
-        case Qt.Key_Left: if (columns > 1) moveTo(first ? i : i - 1, e.modifiers); return
-        case Qt.Key_Right: if (columns > 1) moveTo(first ? i : i + 1, e.modifiers); return
-        case Qt.Key_Up: moveTo(first ? i : i - columns < 0 ? i : i - columns, e.modifiers); return
-        case Qt.Key_Down: moveTo(first ? i : i + columns, e.modifiers); return
+        case Qt.Key_Left: if (vertical || columns > 1) moveTo(first ? i : !vertical ? i - 1 : i < per ? i : i - per, e.modifiers); return
+        case Qt.Key_Right: if (vertical || columns > 1) moveTo(first ? i : i + (vertical ? per : 1), e.modifiers); return
+        case Qt.Key_Up: moveTo(first ? i : vertical ? i - 1 : i - columns < 0 ? i : i - columns, e.modifiers); return
+        case Qt.Key_Down: moveTo(first ? i : i + (vertical ? 1 : columns), e.modifiers); return
         case Qt.Key_PageUp: moveTo(i - page, e.modifiers); return
         case Qt.Key_PageDown: moveTo(i + page, e.modifiers); return
         case Qt.Key_Home: moveTo(0, e.modifiers); return
@@ -201,7 +213,8 @@ FocusScope {
         focus: true
         keyNavigationEnabled: false
         boundsBehavior: Flickable.StopAtBounds
-        cellWidth: Math.floor(width / fv.columns)
+        flow: fv.vertical ? GridView.FlowTopToBottom : GridView.FlowLeftToRight
+        cellWidth: fv.vertical ? win.iconSize + 56 : Math.floor(width / fv.columns)
         cellHeight: fv.grid ? win.iconSize + 58 : 32
         cacheBuffer: 400
         highlightFollowsCurrentItem: false
@@ -218,7 +231,7 @@ FocusScope {
         MouseArea {
             id: mouse
             parent: gv.contentItem
-            width: gv.width; height: Math.max(gv.contentHeight, gv.height)
+            width: fv.vertical ? Math.max(gv.contentWidth, gv.width) : gv.width; height: fv.vertical ? gv.height : Math.max(gv.contentHeight, gv.height)
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             hoverEnabled: true
             property int hoverIndex: containsMouse ? fv.indexAt(mouseX, mouseY) : -1
@@ -271,7 +284,8 @@ FocusScope {
             }
             onCanceled: banding = false
             onWheel: (w) => {                   // Ctrl+kółko: wielkość ikon; zwykłe przewija lista
-                w.accepted = !!(w.modifiers & Qt.ControlModifier)
+                w.accepted = fv.vertical || !!(w.modifiers & Qt.ControlModifier)
+                if (!(w.modifiers & Qt.ControlModifier)) { if (fv.vertical) gv.contentX = Math.max(0, Math.min(gv.contentWidth - gv.width, gv.contentX - w.angleDelta.y)); return }
                 if (w.accepted && w.angleDelta.y) { turned += w.angleDelta.y; if (Math.abs(turned) >= 120) { win.zoom(turned > 0 ? 1 : -1); turned = 0 } }
             }
             property real turned: 0
@@ -303,9 +317,10 @@ FocusScope {
                     var mx = Math.max(0, Math.min(mouse.width, m.x)), my = Math.max(0, Math.min(mouse.height, m.y))
                     x = Math.min(mouse.px, mx); y = Math.min(mouse.py, my)
                     width = Math.abs(mx - mouse.px); height = Math.abs(my - mouse.py)
-                    fv.folder.selectBand(Math.floor(x / gv.cellWidth), Math.floor(y / gv.cellHeight), Math.floor((x + width) / gv.cellWidth),
-                                      Math.floor((y + height) / gv.cellHeight), fv.columns, m.modifiers & Qt.ControlModifier)
-                    scroll.dir = m.y < gv.contentY + 12 ? -1 : m.y > gv.contentY + gv.height - 12 ? 1 : 0
+                    const c0 = Math.floor(x / gv.cellWidth), r0 = Math.floor(y / gv.cellHeight), c1 = Math.floor((x + width) / gv.cellWidth), r1 = Math.floor((y + height) / gv.cellHeight)
+                    if (fv.vertical) fv.folder.selectBand(r0, c0, r1, c1, fv.per, m.modifiers & Qt.ControlModifier)
+                    else fv.folder.selectBand(c0, r0, c1, r1, fv.columns, m.modifiers & Qt.ControlModifier)
+                    scroll.dir = fv.vertical ? 0 : m.y < gv.contentY + 12 ? -1 : m.y > gv.contentY + gv.height - 12 ? 1 : 0
                     scroll.mods = m.modifiers
                 }
             }
@@ -344,7 +359,7 @@ FocusScope {
         enabled: !fv.folder.trash || fv.folder.trashTop && win.dragFrom !== null && win.dragFrom !== fv.folder
         keys: ["text/uri-list"]
         onPositionChanged: (e) => {
-            var i = fv.indexAt(e.x - gv.x, e.y - gv.y + gv.contentY)
+            var i = fv.indexAt(e.x - gv.x + gv.contentX, e.y - gv.y + gv.contentY)
             fv.dropIndex = i >= 0 && !fv.folder.trash && fv.folder.get(i).isDir ? i : -1
         }
         onExited: fv.dropIndex = -1
@@ -355,7 +370,7 @@ FocusScope {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Style.s5, 420)
         spacing: Style.s3
-        visible: !fv.folder.loading && fv.folder.count === 0
+        visible: !fv.vertical && !fv.folder.loading && fv.folder.count === 0
         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 48; stroke: 1; color: Style.faint
                name: fv.folder.error !== "" ? "warning" : fv.folder.search !== "" || fv.folder.filter !== "" ? "search" : fv.folder.trash ? "trash" : "folder" }
         Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; secondary: true; level: "subtitle"

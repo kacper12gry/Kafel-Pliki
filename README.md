@@ -100,6 +100,34 @@ Kod w `src/zdjecia/` i `qml/zdjecia/`. Pokazuje zdjęcie i resztę jego katalogu
 Obrót zapisuje się tylko w plikach JPEG i tylko w nagłówku (`exif.*`): obraz nie jest kompresowany od nowa. HEIC, AVIF i zdjęcia RAW wymagają
 wtyczek `kf6-kimageformats`.
 
+## Pulpit
+
+`kafel-pliki --desktop` pokazuje katalog Pulpit na pulpicie Kafla (`qml/Desktop.qml`). Uruchamia go Kafel (po włączeniu w Ustawieniach → Wygląd → „Ikony na pulpicie”) i kładzie jego przezroczyste okno
+pod innymi oknami; menu i kolejność okien ustalają między sobą przez standardowe wejście i wyjście (`src/desktoplink.*`).
+
+- Lista, przeciąganie, kosz, cofanie i dialogi są te same co w oknie Plików. Katalogi otwierają się w nowym oknie.
+- Plik `.desktop` wygląda i działa jak program, jeśli jest taki sam jak zainstalowany. Inny pokazuje swoją nazwę pliku i pierwszy raz pyta,
+  czy go uruchomić; po zmianie treści pyta znowu.
+- Rozmiar ikon: Ctrl+kółko albo Ctrl i +/−. Kolejność: menu prawego przycisku.
+
+## Edytor tekstu
+
+`kafel-edytor` to trzeci program z tego repozytorium. Kod w `src/edytor/` i `qml/edytor/`; pliki wybiera oknem z Plików (`kafel-pliki --choose`).
+Karty, numery wierszy, kolorowanie kodu, szukanie i zamiana. Pliki do 8 MB.
+
+| Klawisz | Działanie |
+|---|---|
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | nowy, otwórz, zapisz, zapisz jako |
+| Ctrl+W, Ctrl+Tab, Ctrl+Q | zamknij kartę, następna karta, zakończ |
+| Ctrl+F, Ctrl+H, F3, Shift+F3 | szukaj, zamień, następne, poprzednie |
+| Ctrl+G | przejdź do wiersza |
+| Tab, Shift+Tab | wcięcie (także zaznaczonych wierszy), takie jak w reszcie pliku |
+| Alt+Z, Ctrl+plus, Ctrl+minus, Ctrl+0 | zawijanie, wielkość tekstu |
+
+- Kodowanie (UTF-8, UTF-16, Windows-1250, ISO-8859-2), BOM i końce wierszy zostają takie, jakie były. Zmienia się je na pasku stanu.
+- Plik zmieniony przez inny program wczytuje się sam, a przy niezapisanych zmianach edytor pyta, zanim cokolwiek nadpisze.
+- Niezapisane zmiany trafiają co 2 s do `~/.local/state/kafel/edytor/` (tylko dla właściciela). Po awarii następne uruchomienie je otwiera.
+
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków

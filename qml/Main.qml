@@ -5,6 +5,7 @@ import KafelPliki.Core
 
 Window {
     id: win
+    readonly property bool desktop: false
     readonly property bool choosing: Chooser.active          // okno wyboru plików dla innego programu
     width: Math.min(choosing ? 900 : 1060, Screen.width - 20); height: Math.min(choosing ? 600 : 680, Screen.height - 90)
     minimumWidth: 420; minimumHeight: 300

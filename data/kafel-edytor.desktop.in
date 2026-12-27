@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Name[pl]=Edytor tekstu
+GenericName=Text editor
+GenericName[pl]=Edytor tekstu
+Comment=Write and change text files
+Comment[pl]=Pisanie i poprawianie plików tekstowych
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/kafel-edytor %F
+Icon=kafel-edytor
+Categories=Utility;TextEditor;
+Keywords=text;notes;code;notepad;
+Keywords[pl]=tekst;notatki;kod;notatnik;
+MimeType=text/plain;text/markdown;application/x-shellscript;application/json;application/xml;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-python;text/css;
+StartupWMClass=kafel-edytor

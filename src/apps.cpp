@@ -3,6 +3,7 @@
 
 #include <QCollator>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -11,6 +12,7 @@
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -61,6 +63,35 @@ QString Apps::mimeOf(const QString &path)
     return QMimeDatabase().mimeTypeForFile(path).name();
 }
 
+bool Apps::parse(const QString &file, App *app)
+{
+    QFile f(file);
+    if (!QFileInfo(file).isFile() || !f.open(QIODevice::ReadOnly)) return false;
+    QHash<QString, QString> k;
+    bool in = false;
+    for (const QString &line : QString::fromUtf8(f.read(1 << 20)).split(QLatin1Char('\n'))) {
+        if (line.startsWith(QLatin1Char('['))) { in = line.trimmed() == QLatin1String("[Desktop Entry]"); continue; }
+        const int eq = int(line.indexOf(QLatin1Char('=')));
+        if (in && eq > 0 && !line.startsWith(QLatin1Char('#'))) k.insert(line.left(eq).trimmed(), line.mid(eq + 1).trimmed());
+    }
+    const auto yes = [&k](const char *key) { return k.value(QLatin1String(key)) == QLatin1String("true"); };
+    if (k.value(QStringLiteral("Type")) != QLatin1String("Application") || yes("Hidden") || k.value(QStringLiteral("Exec")).isEmpty()) return false;
+    if (const QString t = unescaped(k.value(QStringLiteral("TryExec"))); !t.isEmpty() && QStandardPaths::findExecutable(t).isEmpty()) return false;
+    const QString loc = QLocale().name();
+    app->file = file;
+    app->name = k.value(QStringLiteral("Name"));
+    for (const QString &l : { loc, loc.section(QLatin1Char('_'), 0, 0) })
+        if (const QString n = k.value(QStringLiteral("Name[%1]").arg(l)); !n.isEmpty()) { app->name = n; break; }
+    app->name = unescaped(app->name);
+    app->icon = unescaped(k.value(QStringLiteral("Icon")));
+    app->exec = unescaped(k.value(QStringLiteral("Exec")));
+    app->dir = unescaped(k.value(QStringLiteral("Path")));
+    app->terminal = yes("Terminal");
+    app->noDisplay = yes("NoDisplay");
+    app->mimes = k.value(QStringLiteral("MimeType")).split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    return true;
+}
+
 void Apps::load()
 {
     QString stamp;
@@ -71,7 +102,6 @@ void Apps::load()
     m_byMime.clear();
     m_lists.clear();
 
-    const QString loc = QLocale().name(), lang = loc.section(QLatin1Char('_'), 0, 0);
     QSet<QString> seen;
     for (const QString &dir : appDirs()) {
         QDirIterator it(dir, { QStringLiteral("*.desktop") }, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
@@ -80,30 +110,9 @@ void Apps::load()
             const QString id = file.mid(dir.size() + 1).replace(QLatin1Char('/'), QLatin1Char('-'));
             if (seen.contains(id)) continue;                    // wcześniejszy katalog przesłania (także ukryciem)
             seen.insert(id);
-            QFile f(file);
-            if (!f.open(QIODevice::ReadOnly)) continue;
-            QHash<QString, QString> k;
-            bool in = false;
-            for (const QString &line : QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'))) {
-                if (line.startsWith(QLatin1Char('['))) { in = line.trimmed() == QLatin1String("[Desktop Entry]"); continue; }
-                const int eq = int(line.indexOf(QLatin1Char('=')));
-                if (in && eq > 0 && !line.startsWith(QLatin1Char('#'))) k.insert(line.left(eq).trimmed(), line.mid(eq + 1).trimmed());
-            }
-            const auto yes = [&k](const char *key) { return k.value(QLatin1String(key)) == QLatin1String("true"); };
-            if (k.value(QStringLiteral("Type")) != QLatin1String("Application") || yes("Hidden") || k.value(QStringLiteral("Exec")).isEmpty()) continue;
-            if (const QString t = unescaped(k.value(QStringLiteral("TryExec"))); !t.isEmpty() && QStandardPaths::findExecutable(t).isEmpty()) continue;
             App a;
+            if (!parse(file, &a)) continue;
             a.id = id;
-            a.name = k.value(QStringLiteral("Name"));
-            for (const QString &l : { loc, lang })
-                if (const QString n = k.value(QStringLiteral("Name[%1]").arg(l)); !n.isEmpty()) { a.name = n; break; }
-            a.name = unescaped(a.name);
-            a.icon = unescaped(k.value(QStringLiteral("Icon")));
-            a.exec = unescaped(k.value(QStringLiteral("Exec")));
-            a.dir = unescaped(k.value(QStringLiteral("Path")));
-            a.terminal = yes("Terminal");
-            a.noDisplay = yes("NoDisplay");
-            a.mimes = k.value(QStringLiteral("MimeType")).split(QLatin1Char(';'), Qt::SkipEmptyParts);
             m_apps.insert(id, a);
             for (const QString &m : std::as_const(a.mimes)) m_byMime[m] << id;
         }
@@ -277,22 +286,53 @@ static QStringList terminal()                                  // program i prze
     return {};
 }
 
-QString Apps::openWith(const QStringList &paths, const QString &id)
+QString Apps::run(const App &app, const QStringList &paths)
 {
-    load();
-    const auto it = m_apps.find(id);
-    if (it == m_apps.end()) return tl("Tego programu już nie ma.");
-    for (Command c : commands(*it, paths)) {
-        if (it->terminal) {
+    for (Command c : commands(app, paths)) {
+        if (app.terminal) {
             QStringList t = terminal();
-            if (t.isEmpty()) return tl("„%1” potrzebuje terminala, a żadnego nie znalazłem.").arg(it->name);
+            if (t.isEmpty()) return tl("„%1” potrzebuje terminala, a żadnego nie znalazłem.").arg(app.name);
             const QString prog = t.takeFirst();
             t.removeAll(QString());
             c = { prog, t + QStringList { c.program } + c.args };
         }
-        if (!detached(c.program, c.args, it->dir)) return tl("Nie udało się uruchomić programu „%1”.").arg(it->name);
+        if (!detached(c.program, c.args, app.dir)) return tl("Nie udało się uruchomić programu „%1”.").arg(app.name);
     }
     return {};
+}
+
+QString Apps::openWith(const QStringList &paths, const QString &id)
+{
+    load();
+    const auto it = m_apps.find(id);
+    return it == m_apps.end() ? tl("Tego programu już nie ma.") : run(*it, paths);
+}
+
+static QByteArray content(const QString &path) { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.read(1 << 20) : QByteArray(); }
+static QString fingerprint(const QString &path) { return QString::fromLatin1(QCryptographicHash::hash(content(path), QCryptographicHash::Sha256).toHex()); }
+static const QString trustKey = QStringLiteral("desktop/launchers");
+
+QVariantMap Apps::launcher(const QString &path)
+{
+    App a;
+    if (!path.endsWith(QLatin1String(".desktop")) || !parse(path, &a)) return {};
+    load();
+    const auto same = m_apps.constFind(path.section(QLatin1Char('/'), -1));
+    const bool trusted = (same != m_apps.constEnd() && content(same->file) == content(path)) || QSettings().value(trustKey).toStringList().contains(fingerprint(path));
+    return { { QStringLiteral("id"), path.section(QLatin1Char('/'), -1) }, { QStringLiteral("name"), a.name }, { QStringLiteral("icon"), a.icon }, { QStringLiteral("exec"), a.exec }, { QStringLiteral("trusted"), trusted } };
+}
+
+void Apps::trustLauncher(const QString &path)
+{
+    QSettings s;
+    QStringList l = s.value(trustKey).toStringList();
+    if (const QString f = fingerprint(path); !l.contains(f)) s.setValue(trustKey, l << f);
+}
+
+QString Apps::launch(const QString &path)
+{
+    App a;
+    return parse(path, &a) ? run(a, {}) : tl("Nie udało się uruchomić programu „%1”.").arg(QFileInfo(path).fileName());
 }
 
 QStringList Apps::open(const QStringList &paths)

@@ -2,6 +2,7 @@
 
 #include "apps.h"
 #include "chooser.h"
+#include "desktoplink.h"
 #include "disks.h"          // Kafel-Ui
 #include "fileops.h"
 #include "folderlook.h"
@@ -18,14 +19,16 @@
 class App
 {
 public:
-    App(const QString &path, const QString &select = {}, const QJsonObject &choose = {});       // choose: okno wyboru (chooser.h)
+    App(const QString &path, const QString &select = {}, const QJsonObject &choose = {}, bool desktop = false);       // choose: okno wyboru (chooser.h)
     ~App();
     QQuickWindow *window() const;
 
+    static QString desktopDir();        // katalog Pulpit; "" – konto go nie ma (wskazuje na katalog domowy)
     static void setup();        // nazwa programu i katalogi ikon; po utworzeniu QGuiApplication
 
     Shell shell;
     Chooser chooser;
+    DesktopLink link;
     Apps apps;
     Places places;
     Network network;
