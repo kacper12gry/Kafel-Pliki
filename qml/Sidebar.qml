@@ -70,7 +70,7 @@ Rectangle {
                 id: ej
                 visible: row.modelData.kind === "volume" && row.modelData.ejectable
                 anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: nav.verticalCenter
-                kind: "subtle"; icon: "eject"; enabled: !row.modelData.busy
+                kind: "subtle"; icon: "eject"; tip: row.modelData.internal ? qsTr("Odmontuj") : row.modelData.phone ? qsTr("Odłącz") : qsTr("Wysuń"); enabled: !row.modelData.busy
                 onClicked: win.eject(row.modelData.drive)
             }
             DropArea {

@@ -26,6 +26,11 @@ Item {
     property bool hovered
     property bool dropTarget
     property var columns: ({})
+    Accessible.role: Accessible.ListItem
+    Accessible.name: isDir ? qsTr("%1, katalog").arg(name) : name
+    Accessible.focusable: true
+    Accessible.selectable: true
+    Accessible.selected: isSelected
     readonly property int iconSize: grid ? win.iconSize : 22
     // pulpit: skrót programu wygląda jak program (zaufany – inaczej podszywałby się pod dokument); time: plik mógł się zmienić
     readonly property var program: { it.time; return win.desktop && !isDir && path.endsWith(".desktop") ? Apps.launcher(path) : ({}) }

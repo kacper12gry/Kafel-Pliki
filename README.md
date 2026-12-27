@@ -127,6 +127,7 @@ Karty, numery wierszy, kolorowanie kodu, szukanie i zamiana. Pliki do 8 MB.
 | `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
 | `src/shell.*` | schowek, teksty, właściwości |
 | `src/folderlook.*` | kolor i symbol katalogu wybrane przez użytkownika (atrybut `user.kafel.folder` samego katalogu) |
+| `Button.tip`, `Accessible.*` w `qml/` | podpowiedzi i nazwy dla czytnika ekranu; sprawdza je `scripts/test-accessibility.sh` w Kaflu |
 | `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
 | `qml/` | okno; `Pane.qml` – panel z historią i kartami (są dwa, `win.pane` to aktywny), `FileView.qml` – mysz, dotyk i klawiatura |
 

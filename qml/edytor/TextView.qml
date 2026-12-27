@@ -80,6 +80,7 @@ Item {
         TextEdit {
             id: edit
             objectName: "edit"
+            Accessible.name: view.document.name
             width: flick.contentWidth
             height: Math.max(implicitHeight, flick.height)
             topPadding: Style.s2; bottomPadding: Style.s5; leftPadding: 2; rightPadding: Style.s4

@@ -97,10 +97,10 @@ Rectangle {
             id: buttons
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             spacing: Style.s2
-            Button { kind: "subtle"; icon: "arrow-left"; activeFocusOnTab: false; enabled: win.view.currentIndex > 0; onClicked: win.view.moveTo(win.view.currentIndex - 1, 0) }
-            Button { kind: "subtle"; icon: "arrow-right"; activeFocusOnTab: false; enabled: win.view.currentIndex < win.folder.count - 1; onClicked: win.view.moveTo(win.view.currentIndex + 1, 0) }
+            Button { kind: "subtle"; icon: "arrow-left"; tip: qsTr("Poprzedni"); activeFocusOnTab: false; enabled: win.view.currentIndex > 0; onClicked: win.view.moveTo(win.view.currentIndex - 1, 0) }
+            Button { kind: "subtle"; icon: "arrow-right"; tip: qsTr("Następny"); activeFocusOnTab: false; enabled: win.view.currentIndex < win.folder.count - 1; onClicked: win.view.moveTo(win.view.currentIndex + 1, 0) }
             Button { text: qsTr("Otwórz"); kind: "accent"; activeFocusOnTab: false; onClicked: pv.open() }
-            Button { kind: "subtle"; icon: "close"; activeFocusOnTab: false; onClicked: pv.closed() }
+            Button { kind: "subtle"; icon: "close"; tip: qsTr("Zamknij"); activeFocusOnTab: false; onClicked: pv.closed() }
         }
     }
 }

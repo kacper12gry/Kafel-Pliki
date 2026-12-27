@@ -66,9 +66,9 @@ Rectangle {
                 onTextChanged: if (bar.visible) { bar.refresh(); bar.first() }
                 onKeyPressed: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { bar.go(e.modifiers & Qt.ShiftModifier); e.accepted = true } }
             }
-            Button { kind: "subtle"; icon: "chevron-left"; enabled: bar.found > 0; onClicked: bar.go(true) }
-            Button { kind: "subtle"; icon: "chevron-right"; enabled: bar.found > 0; onClicked: bar.go(false) }
-            Button { kind: "subtle"; text: "Aa"; checked: bar.matchCase; onClicked: bar.matchCase = !bar.matchCase }
+            Button { kind: "subtle"; icon: "chevron-left"; tip: qsTr("Poprzednie"); enabled: bar.found > 0; onClicked: bar.go(true) }
+            Button { kind: "subtle"; icon: "chevron-right"; tip: qsTr("Następne"); enabled: bar.found > 0; onClicked: bar.go(false) }
+            Button { kind: "subtle"; text: "Aa"; tip: qsTr("Rozróżniaj wielkie litery"); Accessible.name: tip; checked: bar.matchCase; onClicked: bar.matchCase = !bar.matchCase }
             Label { anchors.verticalCenter: parent.verticalCenter; leftPadding: Style.s2; wrapMode: Text.NoWrap; secondary: true
                     text: what.text === "" ? "" : bar.found ? qsTr("Znalezione: %1").arg(bar.found) : qsTr("Nie ma") }
         }
@@ -80,5 +80,5 @@ Rectangle {
             Button { text: qsTr("Zamień wszystkie"); enabled: bar.found > 0; onClicked: bar.replaceAll() }
         }
     }
-    Button { anchors.right: parent.right; anchors.rightMargin: Style.s2; y: Style.s2; kind: "subtle"; icon: "close"; onClicked: bar.close() }
+    Button { anchors.right: parent.right; anchors.rightMargin: Style.s2; y: Style.s2; kind: "subtle"; icon: "close"; tip: qsTr("Zamknij"); onClicked: bar.close() }
 }

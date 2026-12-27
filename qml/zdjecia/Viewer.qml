@@ -206,22 +206,22 @@ Window {
                     objectName: "middle"
                     x: Math.max(0, Math.min((parent.width - width) / 2, rest.x - width))     // w wąskim oknie obok przycisków z prawej
                     height: parent.height
-                    Tool { icon: "minus"; enabled: stage.ready && stage.zoom > 0; onClicked: stage.zoomBy(0.8) }
-                    Tool { width: 68; text: stage.percent + "%"; enabled: stage.ready; onClicked: stage.zoom > 0 ? stage.reset() : stage.actual() }
-                    Tool { icon: "plus"; enabled: stage.ready; onClicked: stage.zoomBy(1.25) }
-                    Tool { icon: "rotate-left"; enabled: stage.ready; onClicked: win.turn(-1) }
-                    Tool { icon: "rotate-right"; enabled: stage.ready; onClicked: win.turn(1) }
+                    Tool { icon: "minus"; tip: qsTr("Pomniejsz"); enabled: stage.ready && stage.zoom > 0; onClicked: stage.zoomBy(0.8) }
+                    Tool { width: 68; text: stage.percent + "%"; tip: stage.zoom > 0 ? qsTr("Dopasuj do okna") : qsTr("Prawdziwy rozmiar"); enabled: stage.ready; onClicked: stage.zoom > 0 ? stage.reset() : stage.actual() }
+                    Tool { icon: "plus"; tip: qsTr("Powiększ"); enabled: stage.ready; onClicked: stage.zoomBy(1.25) }
+                    Tool { icon: "rotate-left"; tip: qsTr("Obróć w lewo"); enabled: stage.ready; onClicked: win.turn(-1) }
+                    Tool { icon: "rotate-right"; tip: qsTr("Obróć w prawo"); enabled: stage.ready; onClicked: win.turn(1) }
                 }
                 Row {
                     id: rest
                     objectName: "rest"
                     anchors.right: parent.right; anchors.rightMargin: Style.s2
                     height: parent.height
-                    Tool { icon: win.playing ? "pause" : "play"; enabled: Photos.count > 1; onClicked: win.play(!win.playing) }
-                    Tool { icon: "fullscreen"; checked: win.full; onClicked: win.setFull(!win.full) }
-                    Tool { icon: "info"; checked: win.showInfo; visible: !win.full; onClicked: win.toggleInfo() }
-                    Tool { icon: "trash"; enabled: Photos.path !== "" && Photos.canDelete && !FileOps.busy; onClicked: win.remove() }
-                    Tool { id: more; objectName: "more"; icon: "more"; visible: !win.full; onClicked: menu.open() }
+                    Tool { icon: win.playing ? "pause" : "play"; tip: win.playing ? qsTr("Zatrzymaj pokaz") : qsTr("Pokaz slajdów"); enabled: Photos.count > 1; onClicked: win.play(!win.playing) }
+                    Tool { icon: "fullscreen"; tip: qsTr("Pełny ekran"); checked: win.full; onClicked: win.setFull(!win.full) }
+                    Tool { icon: "info"; tip: qsTr("Dane zdjęcia"); checked: win.showInfo; visible: !win.full; onClicked: win.toggleInfo() }
+                    Tool { icon: "trash"; tip: qsTr("Do kosza"); enabled: Photos.path !== "" && Photos.canDelete && !FileOps.busy; onClicked: win.remove() }
+                    Tool { id: more; objectName: "more"; icon: "more"; tip: qsTr("Więcej"); visible: !win.full; onClicked: menu.open() }
                 }
             }
             ListView {

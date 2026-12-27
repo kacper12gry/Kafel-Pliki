@@ -49,6 +49,22 @@ class TestUi : public QObject
     void open(const QString &p) { QMetaObject::invokeMethod(w, "go", Q_ARG(QVariant, p), Q_ARG(QVariant, QString())); QTRY_VERIFY(!app->folder.loading()); QTest::qWait(30); }
 
 private slots:
+    void menuKeys()
+    {
+        auto *list = w->findChild<QQuickItem *>("files");
+        list->forceActiveFocus();
+        key(Qt::Key_Home);
+        key(Qt::Key_Menu);
+        QVERIFY(dialog());
+        QTest::qWait(50);
+        key(Qt::Key_Down);                                   // pierwsza pozycja: „Otwórz” katalogu
+        shot("menu-klawiszami");
+        key(Qt::Key_Return);
+        QTRY_VERIFY(app->folder.path() != d);
+        QVERIFY(!dialog());
+        open(d);
+        app->folder.clearSelection();
+    }
     void about()
     {
         auto *dialogs = qvariant_cast<QObject *>(w->property("dialogs"));

@@ -176,12 +176,12 @@ Window {
         }
         Row {
             anchors.right: parent.right; anchors.rightMargin: Style.s2; anchors.verticalCenter: parent.verticalCenter
-            Tool { icon: "undo"; enabled: !!win.view && win.view.edit.canUndo; onClicked: win.act("undo") }
-            Tool { icon: "redo"; enabled: !!win.view && win.view.edit.canRedo; onClicked: win.act("redo") }
-            Tool { icon: "search"; checked: search.visible; onClicked: if (search.visible) search.close(); else win.act("find") }
+            Tool { icon: "undo"; tip: qsTr("Cofnij"); enabled: !!win.view && win.view.edit.canUndo; onClicked: win.act("undo") }
+            Tool { icon: "redo"; tip: qsTr("Ponów"); enabled: !!win.view && win.view.edit.canRedo; onClicked: win.act("redo") }
+            Tool { icon: "search"; tip: qsTr("Szukaj"); checked: search.visible; onClicked: if (search.visible) search.close(); else win.act("find") }
             Tool {
                 id: more
-                icon: "more"
+                icon: "more"; tip: qsTr("Więcej")
                 onClicked: menu.open(more, [
                     { id: "saveAs", label: qsTr("Zapisz jako…") }, { separator: true },
                     { id: "replace", label: qsTr("Zamień…") }, { id: "line", label: qsTr("Przejdź do wiersza…") }, { separator: true },
@@ -206,6 +206,10 @@ Window {
                     required property int index
                     required property var document
                     readonly property bool on: win.current === index
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: document.name
+                    Accessible.selected: on
+                    Accessible.onPressAction: win.show(index)
                     width: Math.min(220, tabs.width / Math.max(1, Editor.count)); height: tabs.height
                     Rectangle { anchors.fill: parent; anchors.bottomMargin: tab.on ? 0 : 1; color: tab.on ? Style.surface : tma.containsMouse ? Style.controlHover : "transparent" }
                     Rectangle { visible: tab.on; width: parent.width; height: 2; color: Style.accent }
@@ -215,7 +219,7 @@ Window {
                     MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                 onClicked: (m) => { if (m.button === Qt.MiddleButton) win.closeTab(tab.index); else win.show(tab.index) } }
                     Button { anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26
-                             kind: "subtle"; icon: "close"; activeFocusOnTab: false; onClicked: win.closeTab(tab.index) }
+                             kind: "subtle"; icon: "close"; tip: qsTr("Zamknij kartę"); activeFocusOnTab: false; onClicked: win.closeTab(tab.index) }
                 }
             }
         }

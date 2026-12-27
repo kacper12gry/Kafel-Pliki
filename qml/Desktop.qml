@@ -154,7 +154,7 @@ Window {
             property bool undoable: false
             visible: false
             Button { visible: info.undoable && FileOps.undoText !== ""; text: qsTr("Cofnij"); activeFocusOnTab: false; onClicked: { info.visible = false; FileOps.undo() } }
-            Button { kind: "subtle"; icon: "close"; activeFocusOnTab: false; onClicked: info.visible = false }
+            Button { kind: "subtle"; icon: "close"; tip: qsTr("Zamknij"); activeFocusOnTab: false; onClicked: info.visible = false }
         }
     }
     Dialogs { id: dialogs; anchors.fill: parent; onClosed: files.forceActiveFocus(); onOpenChanged: DesktopLink.send({ front: open }) }

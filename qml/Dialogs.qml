@@ -59,6 +59,7 @@ Item {
         Keys.onEscapePressed: dismiss()
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: menuBox.dismiss(); onWheel: menuBox.dismiss() }
         MenuList {
+            focus: true
             items: menuBox.items
             maxHeight: d.height - 2 * Style.s4
             x: Math.max(0, Math.min(menuBox.at.x, d.width - width - Style.s1))

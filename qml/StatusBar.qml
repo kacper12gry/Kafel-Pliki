@@ -15,7 +15,7 @@ Column {
         visible: false
         width: st.width
         Button { visible: st.undoable && FileOps.undoText !== ""; text: qsTr("Cofnij"); onClicked: { info.visible = false; FileOps.undo() } }
-        Button { kind: "subtle"; icon: "close"; onClicked: info.visible = false }
+        Button { kind: "subtle"; icon: "close"; tip: qsTr("Zamknij"); onClicked: info.visible = false }
     }
     // krótka operacja nie miga paskiem
     Timer { id: late; interval: 400; running: FileOps.busy }

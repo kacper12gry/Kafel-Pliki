@@ -20,9 +20,9 @@ Item {
     Row {
         id: nav
         x: Style.s3; anchors.verticalCenter: parent.verticalCenter
-        Button { kind: "subtle"; icon: "arrow-left"; enabled: win.pane.back.length > 0 || win.folder.search !== ""; onClicked: win.goBack() }
-        Button { kind: "subtle"; icon: "arrow-right"; enabled: win.pane.forward.length > 0; onClicked: win.goForward() }
-        Button { kind: "subtle"; icon: "arrow-up"; enabled: win.canGoUp; onClicked: win.goUp() }
+        Button { kind: "subtle"; icon: "arrow-left"; tip: qsTr("Wstecz"); enabled: win.pane.back.length > 0 || win.folder.search !== ""; onClicked: win.goBack() }
+        Button { kind: "subtle"; icon: "arrow-right"; tip: qsTr("Dalej"); enabled: win.pane.forward.length > 0; onClicked: win.goForward() }
+        Button { kind: "subtle"; icon: "arrow-up"; tip: qsTr("Katalog wyżej"); enabled: win.canGoUp; onClicked: win.goUp() }
     }
 
     Item {
@@ -111,12 +111,12 @@ Item {
         id: right
         anchors.right: parent.right; anchors.rightMargin: Style.s3
         anchors.verticalCenter: parent.verticalCenter
-        Button { visible: bar.narrow && !bar.searching; kind: "subtle"; icon: "search"; onClicked: bar.focusSearch() }
-        Button { kind: "subtle"; icon: win.grid ? "view-list" : "view-grid"; onClicked: win.grid = !win.grid }
-        Button { kind: "subtle"; icon: "view-split"; visible: win.canSplit; onClicked: win.toggleSplit() }
+        Button { visible: bar.narrow && !bar.searching; kind: "subtle"; icon: "search"; tip: qsTr("Szukaj"); onClicked: bar.focusSearch() }
+        Button { kind: "subtle"; icon: win.grid ? "view-list" : "view-grid"; tip: win.grid ? qsTr("Widok listy") : qsTr("Widok ikon"); onClicked: win.grid = !win.grid }
+        Button { kind: "subtle"; icon: "view-split"; tip: qsTr("Dwa panele"); visible: win.canSplit; onClicked: win.toggleSplit() }
         Button {
             id: more
-            kind: "subtle"; icon: "chevron-down"
+            kind: "subtle"; icon: "chevron-down"; tip: qsTr("Więcej")
             onClicked: {
                 var p = more.mapToItem(null, more.width, more.height)
                 var sort = (key, label) => ({ id: key, label: label, checked: win.folder.sortKey === key, icon: win.folder.sortKey === key ? (win.folder.descending ? "arrow-down" : "arrow-up") : undefined,
