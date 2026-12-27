@@ -49,6 +49,17 @@ class TestUi : public QObject
     void open(const QString &p) { QMetaObject::invokeMethod(w, "go", Q_ARG(QVariant, p), Q_ARG(QVariant, QString())); QTRY_VERIFY(!app->folder.loading()); QTest::qWait(30); }
 
 private slots:
+    void about()
+    {
+        auto *dialogs = qvariant_cast<QObject *>(w->property("dialogs"));
+        QMetaObject::invokeMethod(dialogs, "about");
+        auto *version = w->findChild<QQuickItem *>("aboutVersion");
+        QVERIFY(version && version->isVisible());
+        QCOMPARE(version->property("text").toString(), QStringLiteral("Wersja 9.8.7"));
+        shot("o-programie");
+        key(Qt::Key_Escape);
+        QVERIFY(!dialog());
+    }
     void initTestCase()
     {
         QStringList warnings;
@@ -659,6 +670,7 @@ int main(int argc, char **argv)
     });
     QGuiApplication a(argc, argv);
     App::setup();
+    QGuiApplication::setApplicationVersion("9.8.7");
     TestUi t;
     const int rc = QTest::qExec(&t, argc, argv);
     if (s_warnings) fprintf(stderr, "Ostrzeżenia QML: %d\n", s_warnings);

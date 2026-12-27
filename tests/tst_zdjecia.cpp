@@ -145,6 +145,21 @@ private slots:
         QTRY_VERIFY(item("stage")->property("failed").toBool());
         shot("3-uszkodzone");
         key(Qt::Key_I);
+        const auto click = [&](QQuickItem *i) { QTest::mouseClick(w, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint()); };
+        click(item("more"));
+        QVERIFY(item("menu")->isVisible());
+        shot("4-menu");
+        key(Qt::Key_Escape); QVERIFY(!item("menu")->isVisible());
+        click(item("more"));
+        auto *list = item("menuList");                      // ostatnia pozycja: „O programie”
+        QTest::mouseClick(w, Qt::LeftButton, {}, list->mapToScene(QPointF(60, list->height() - 22)).toPoint());
+        QTRY_VERIFY(item("about")->isVisible());
+        shot("o-programie");
+        key(Qt::Key_Escape); QVERIFY(!item("about")->isVisible() && w->isVisible());
+        w->resize(420, 500);
+        QTRY_COMPARE(w->contentItem()->width(), 420.0);
+        QVERIFY(item("middle")->x() >= 0 && item("middle")->x() + item("middle")->width() <= item("rest")->x());
+        shot("5-waskie"); w->resize(1060, 720);
     }
     void zoom()
     {

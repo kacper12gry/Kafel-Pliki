@@ -134,8 +134,10 @@ Item {
                     { separator: true }, { header: true, label: qsTr("Sortowanie") },
                     sort("name", qsTr("Nazwa")), sort("time", qsTr("Data zmiany")), sort("size", qsTr("Rozmiar")), sort("type", qsTr("Typ")),
                     { separator: true },
-                    { id: "hidden", label: qsTr("Pokaż ukryte pliki"), checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden }]
-                dialogs.menu(p.x - 260, p.y, win.choosing ? items.filter(i => ["tab", "window", "split"].indexOf(i.id) < 0) : items)
+                    { id: "hidden", label: qsTr("Pokaż ukryte pliki"), checked: win.folder.showHidden, run: () => win.folder.showHidden = !win.folder.showHidden },
+                    { separator: true },
+                    { id: "about", label: qsTr("O programie"), icon: "about", run: () => dialogs.about() }]
+                dialogs.menu(p.x - 260, p.y, win.choosing ? items.filter(i => ["tab", "window", "split", "about"].indexOf(i.id) < 0) : items)
             }
         }
     }

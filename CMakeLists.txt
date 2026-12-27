@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-project(kafel-pliki VERSION 0.1.0 LANGUAGES CXX)
+# Trzy programy (Pliki, Zdjęcia, Edytor) mają jeden numer – ten sam co wersja Kafla, z którą powstały
+project(kafel-pliki VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -58,6 +59,8 @@ qt_add_qml_module(pliki
 )
 # tłumaczenia (Kafel-Ui: src/translator.h, scripts/i18n.py)
 qt_add_resources(pliki pliki_i18n PREFIX /i18n/kafel-pliki BASE i18n FILES i18n/en.json i18n/pl.json)
+# ikony programów dla okna „O programie” (także bez instalacji)
+qt_add_resources(pliki pliki_icons PREFIX /icons BASE data FILES data/kafel-pliki.svg data/kafel-zdjecia.svg data/kafel-edytor.svg)
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
 target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)

@@ -1,7 +1,16 @@
 # Kafel Pliki
 
-Menedżer plików pulpitu [Kafel](https://github.com/kacper12gry/Kafel). C++ i Qt Quick, bez KIO, gio i Qt Quick Controls;
+Programy pulpitu [Kafel](https://github.com/kacper12gry/Kafel). C++ i Qt Quick, bez KIO, gio i Qt Quick Controls;
 wygląd i kontrolki to `Kafel.Ui` – ten sam moduł, z którego składają się Ustawienia i powłoka.
+
+| Program | Polecenie | Co robi |
+|---|---|---|
+| [Pliki](#pliki) | `kafel-pliki` | menedżer plików, okno wyboru plików dla innych programów, ikony na pulpicie |
+| [Zdjęcia](#zdjęcia) | `kafel-zdjecia` | przeglądarka zdjęć |
+| [Edytor tekstu](#edytor-tekstu) | `kafel-edytor` | teksty i kod, w kartach |
+
+Są w jednym repozytorium, bo Zdjęcia i Edytor korzystają z kodu Plików. Mają wspólny numer wersji (`project(… VERSION …)` w `CMakeLists.txt`),
+taki jak wersja Kafla, z którą powstały. Widać go w oknie „O programie” (menu ⋯ albo menu widoku w Plikach) i po `--version`.
 
 ## Budowanie
 
@@ -10,10 +19,12 @@ pobiera je z GitHuba.
 
 ```bash
 scripts/build.sh                                # build-host/ + testy
-sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i wpis w menu
+sudo cmake --install build-host                 # trzy programy w /usr/local/bin i wpisy w menu
 ```
 
-## Klawisze
+## Pliki
+
+### Klawisze
 
 | | |
 |---|---|
@@ -32,19 +43,19 @@ sudo cmake --install build-host                 # /usr/local/bin/kafel-pliki i w
 
 Przeciąganie w obrębie jednego dysku przenosi, na inny dysk i z innych programów kopiuje; Ctrl zawsze kopiuje.
 
-## Archiwa z hasłem
+### Archiwa z hasłem
 
 Przy wypakowywaniu zaszyfrowanego archiwum program pyta o hasło; w oknie „Spakuj” można je nadać plikom .zip (AES-256) i .7z (ukrywa też nazwy
 plików). Potrzebny jest `7z`, do .rar `unrar`. Hasło idzie do nich standardowym wejściem, nigdy w poleceniu.
 
-## Udziały sieciowe
+### Udziały sieciowe
 
 Menu widoku → **Połącz z serwerem…** albo adres wpisany w pasku ścieżki: `smb://nas/filmy`, `\\nas\filmy`, `sftp://`, `https://` (WebDAV), `ftp://`,
 `nfs://`. Połączone serwery zostają w panelu bocznym. Montuje je `kio-fuse` (pakiet o tej nazwie, a do SMB i SFTP także `kio-extras`), bez uprawnień
 administratora. Hasło może trafić do portfela systemu, nigdy do ustawień. Na serwerze nie ma kosza – usuwanie jest na zawsze, po pytaniu; miniatury
 tylko dla obrazów do 4 MB. Hasła WebDAV z polskimi literami KIO nie obsługuje. Próba: `scripts/test-network.sh`.
 
-## Okno wyboru plików dla innych programów
+### Okno wyboru plików dla innych programów
 
 „Otwórz” i „Zapisz jako” programów korzystających z portalu (`org.freedesktop.portal.FileChooser`, np. z Flatpaka). `kafel-pliki --portal` to
 usługa D-Bus uruchamiana na żądanie (kończy się po 30 s bez pracy), a każde okno to osobny proces `kafel-pliki --choose` (prośba i odpowiedź: JSON,
@@ -52,12 +63,58 @@ usługa D-Bus uruchamiana na żądanie (kończy się po 30 s bez pracy), a każd
 od nowa. Okno staje nad programem przez `xdg_foreign` – wymaga przy budowaniu `wayland-client`, `wayland-protocols` i prywatnych nagłówków Qt Gui;
 bez nich jest samodzielne. W oknie wyboru nie da się usuwać, przenosić ani wklejać plików.
 
-## Ikony
+### Ikony
 
 Foldery i pliki mają własne ikony, rysowane przez Kafel-Ui (`fileicons.*`): folder w kolorze akcentu z Ustawień, plik w kolorze
 swojego rodzaju z rozszerzeniem na pasku. Menu katalogu → **Wygląd katalogu…** zmienia jego kolor i symbol (także kilku naraz);
 wybór idzie za katalogiem przy zmianie nazwy, przenoszeniu i kopiowaniu, ale nie na dyski FAT i exFAT. Kto woli motyw ikon
 systemu, wyłącza **Ikony Kafla** w menu widoku.
+
+### Pulpit
+
+`kafel-pliki --desktop` pokazuje katalog Pulpit na pulpicie Kafla (`qml/Desktop.qml`). Uruchamia go Kafel (po włączeniu w Ustawieniach → Wygląd → „Ikony na pulpicie”) i kładzie jego przezroczyste okno
+pod innymi oknami; menu i kolejność okien ustalają między sobą przez standardowe wejście i wyjście (`src/desktoplink.*`).
+
+- Lista, przeciąganie, kosz, cofanie i dialogi są te same co w oknie Plików. Katalogi otwierają się w nowym oknie.
+- Plik `.desktop` wygląda i działa jak program, jeśli jest taki sam jak zainstalowany. Inny pokazuje swoją nazwę pliku i pierwszy raz pyta,
+  czy go uruchomić; po zmianie treści pyta znowu.
+- Rozmiar ikon: Ctrl+kółko albo Ctrl i +/−. Kolejność: menu prawego przycisku.
+
+## Zdjęcia
+
+`kafel-zdjecia` – przeglądarka zdjęć na tych samych klockach co Pliki (lista katalogu, kosz, miniatury).
+Kod w `src/zdjecia/` i `qml/zdjecia/`. Pokazuje zdjęcie i resztę jego katalogu w kolejności z Plików albo tylko kilka podanych plików.
+
+| Klawisz | Działanie |
+|---|---|
+| ← → , PageUp PageDown, Home End | poprzednie, następne, pierwsze, ostatnie (w powiększonym strzałki przesuwają) |
+| kółko, + −, 0, 1 | powiększenie, dopasowanie do okna, 100% |
+| R, Shift+R | obrót w prawo, w lewo; Ctrl+S zapisuje go w pliku |
+| spacja, F11 | pokaz slajdów, pełny ekran |
+| I | dane zdjęcia i aparatu |
+| Delete, Ctrl+Z | do kosza, cofnięcie |
+| Ctrl+C | kopiowanie pliku |
+
+Obrót zapisuje się tylko w plikach JPEG i tylko w nagłówku (`exif.*`): obraz nie jest kompresowany od nowa. HEIC, AVIF i zdjęcia RAW wymagają
+wtyczek `kf6-kimageformats`.
+
+## Edytor tekstu
+
+`kafel-edytor`. Kod w `src/edytor/` i `qml/edytor/`; pliki wybiera oknem z Plików (`kafel-pliki --choose`).
+Karty, numery wierszy, kolorowanie kodu, szukanie i zamiana. Pliki do 8 MB.
+
+| Klawisz | Działanie |
+|---|---|
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | nowy, otwórz, zapisz, zapisz jako |
+| Ctrl+W, Ctrl+Tab, Ctrl+Q | zamknij kartę, następna karta, zakończ |
+| Ctrl+F, Ctrl+H, F3, Shift+F3 | szukaj, zamień, następne, poprzednie |
+| Ctrl+G | przejdź do wiersza |
+| Tab, Shift+Tab | wcięcie (także zaznaczonych wierszy), takie jak w reszcie pliku |
+| Alt+Z, Ctrl+plus, Ctrl+minus, Ctrl+0 | zawijanie, wielkość tekstu |
+
+- Kodowanie (UTF-8, UTF-16, Windows-1250, ISO-8859-2), BOM i końce wierszy zostają takie, jakie były. Zmienia się je na pasku stanu.
+- Plik zmieniony przez inny program wczytuje się sam, a przy niezapisanych zmianach edytor pyta, zanim cokolwiek nadpisze.
+- Niezapisane zmiany trafiają co 2 s do `~/.local/state/kafel/edytor/` (tylko dla właściciela). Po awarii następne uruchomienie je otwiera.
 
 ## Kod
 
@@ -82,52 +139,6 @@ bez pobierania plików, a postęp kopiowania na telefon liczy to, co naprawdę z
 
 Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 
-## Zdjęcia
-
-`kafel-zdjecia` to drugi program z tego repozytorium: przeglądarka zdjęć na tych samych klockach (lista katalogu, kosz, miniatury).
-Kod w `src/zdjecia/` i `qml/zdjecia/`. Pokazuje zdjęcie i resztę jego katalogu w kolejności z Plików albo tylko kilka podanych plików.
-
-| Klawisz | Działanie |
-|---|---|
-| ← → , PageUp PageDown, Home End | poprzednie, następne, pierwsze, ostatnie (w powiększonym strzałki przesuwają) |
-| kółko, + −, 0, 1 | powiększenie, dopasowanie do okna, 100% |
-| R, Shift+R | obrót w prawo, w lewo; Ctrl+S zapisuje go w pliku |
-| spacja, F11 | pokaz slajdów, pełny ekran |
-| I | dane zdjęcia i aparatu |
-| Delete, Ctrl+Z | do kosza, cofnięcie |
-| Ctrl+C | kopiowanie pliku |
-
-Obrót zapisuje się tylko w plikach JPEG i tylko w nagłówku (`exif.*`): obraz nie jest kompresowany od nowa. HEIC, AVIF i zdjęcia RAW wymagają
-wtyczek `kf6-kimageformats`.
-
-## Pulpit
-
-`kafel-pliki --desktop` pokazuje katalog Pulpit na pulpicie Kafla (`qml/Desktop.qml`). Uruchamia go Kafel (po włączeniu w Ustawieniach → Wygląd → „Ikony na pulpicie”) i kładzie jego przezroczyste okno
-pod innymi oknami; menu i kolejność okien ustalają między sobą przez standardowe wejście i wyjście (`src/desktoplink.*`).
-
-- Lista, przeciąganie, kosz, cofanie i dialogi są te same co w oknie Plików. Katalogi otwierają się w nowym oknie.
-- Plik `.desktop` wygląda i działa jak program, jeśli jest taki sam jak zainstalowany. Inny pokazuje swoją nazwę pliku i pierwszy raz pyta,
-  czy go uruchomić; po zmianie treści pyta znowu.
-- Rozmiar ikon: Ctrl+kółko albo Ctrl i +/−. Kolejność: menu prawego przycisku.
-
-## Edytor tekstu
-
-`kafel-edytor` to trzeci program z tego repozytorium. Kod w `src/edytor/` i `qml/edytor/`; pliki wybiera oknem z Plików (`kafel-pliki --choose`).
-Karty, numery wierszy, kolorowanie kodu, szukanie i zamiana. Pliki do 8 MB.
-
-| Klawisz | Działanie |
-|---|---|
-| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | nowy, otwórz, zapisz, zapisz jako |
-| Ctrl+W, Ctrl+Tab, Ctrl+Q | zamknij kartę, następna karta, zakończ |
-| Ctrl+F, Ctrl+H, F3, Shift+F3 | szukaj, zamień, następne, poprzednie |
-| Ctrl+G | przejdź do wiersza |
-| Tab, Shift+Tab | wcięcie (także zaznaczonych wierszy), takie jak w reszcie pliku |
-| Alt+Z, Ctrl+plus, Ctrl+minus, Ctrl+0 | zawijanie, wielkość tekstu |
-
-- Kodowanie (UTF-8, UTF-16, Windows-1250, ISO-8859-2), BOM i końce wierszy zostają takie, jakie były. Zmienia się je na pasku stanu.
-- Plik zmieniony przez inny program wczytuje się sam, a przy niezapisanych zmianach edytor pyta, zanim cokolwiek nadpisze.
-- Niezapisane zmiany trafiają co 2 s do `~/.local/state/kafel/edytor/` (tylko dla właściciela). Po awarii następne uruchomienie je otwiera.
-
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków
@@ -138,4 +149,4 @@ przez prawdziwy xdg-desktop-portal i w prawdziwym Kaflu.
 
 ## Czego jeszcze nie ma
 
-Wyszukiwania komputerów w sieci (adres serwera trzeba znać).
+W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).

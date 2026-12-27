@@ -22,6 +22,7 @@ Item {
     function dropSecret() { if (secretAsk) { var shown = spec === secretAsk; secretAsk = null; if (shown) close() } }
     function server(address, user, problem) { show(connecting, { address: address || "", user: user || "", problem: problem || (Network.available() ? "" : qsTr("Do połączenia potrzebny jest pakiet kio-fuse.")) }) }
     readonly property bool connectingNow: modal.active && modal.sourceComponent === connecting
+    function about() { show(aboutBox, {}) }
     function ask(s) { show(confirm, s) }        // { title, text, accept, danger, action }
     function errors(title, list) {
         ask({ title: title, text: list.slice(0, 8).join("\n") + (list.length > 8 ? "\n" + qsTr("…i jeszcze %1").arg(list.length - 8) : ""), accept: qsTr("Zamknij"), only: true, action: () => {} })
@@ -111,6 +112,15 @@ Item {
             TextField { id: lockWith; objectName: "archivePassword"; visible: !!d.spec.secret; width: parent.width; password: true; placeholder: d.spec.secret || ""; onAccepted: nd.accept(); onTextChanged: nd.problem = "" }
             Label { width: parent.width; visible: text !== ""; text: nd.problem; color: Style.danger }
             Label { width: parent.width; visible: text !== ""; text: d.spec.hint || ""; secondary: true; level: "caption" }
+        }
+    }
+    Component {
+        id: aboutBox
+        AboutDialog {
+            width: Math.min(420, d.width - 2 * Style.s4)
+            icon: "qrc:/icons/kafel-pliki.svg"; name: qsTr("Pliki"); website: "https://github.com/kacper12gry/Kafel-Pliki"
+            description: qsTr("Menedżer plików Kafla")
+            onClosed: d.close()
         }
     }
     Component { id: quickLook; Preview { width: d.width - 2 * Style.s5; height: d.height - 2 * Style.s5; onClosed: d.close() } }

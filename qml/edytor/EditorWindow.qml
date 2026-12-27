@@ -25,7 +25,7 @@ Window {
     property string noteKind: "info"
     property bool sure: false                               // o niezapisane już zapytano
     property var after: null                                // co zrobić po wybraniu pliku: (ścieżka) => …
-    readonly property bool busy: ask.visible || goLine.visible || Editor.choosing
+    readonly property bool busy: ask.visible || goLine.visible || about.visible || Editor.choosing
 
     function tell(kind, text) { note = text; noteKind = kind; hideNote.restart() }
     function sync() { doc = current >= 0 && current < Editor.count ? Editor.at(current) : null; focusText() }
@@ -116,6 +116,7 @@ Window {
         case "wrap": setWrap(!wrap); break
         case "bigger": setSize(size + 1); break
         case "smaller": setSize(size - 1); break
+        case "about": about.visible = true; aboutBox.forceActiveFocus(); break
         }
     }
     component Key: Shortcut { property string act; enabled: !win.busy; onActivated: win.act(act) }
@@ -185,7 +186,8 @@ Window {
                     { id: "saveAs", label: qsTr("Zapisz jako…") }, { separator: true },
                     { id: "replace", label: qsTr("Zamień…") }, { id: "line", label: qsTr("Przejdź do wiersza…") }, { separator: true },
                     { id: "wrap", label: qsTr("Zawijanie wierszy"), checked: win.wrap },
-                    { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") }], win.act)
+                    { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") }, { separator: true },
+                    { id: "about", label: qsTr("O programie") }], win.act)
             }
         }
     }
@@ -368,6 +370,21 @@ Window {
             onRejected: goLine.done(false)
             onClicked: (id) => goLine.done(id === "go")
             TextField { id: number; objectName: "number"; width: parent.width; placeholder: win.view ? "1–" + win.doc.lines() : ""; onAccepted: goLine.done(true) }
+        }
+    }
+    Rectangle {
+        id: about
+        objectName: "about"
+        anchors.fill: parent
+        visible: false
+        color: Style.scrim
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: (w) => w.accepted = true }
+        AboutDialog {
+            id: aboutBox
+            anchors.centerIn: parent; width: Math.min(420, parent.width - 40)
+            icon: "qrc:/icons/kafel-edytor.svg"; name: qsTr("Edytor tekstu"); website: "https://github.com/kacper12gry/Kafel-Pliki"
+            description: qsTr("Edytor tekstu Kafla")
+            onClosed: { about.visible = false; win.focusText() }
         }
     }
     Rectangle { anchors.fill: parent; visible: Editor.choosing; color: Style.scrim; MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true } }

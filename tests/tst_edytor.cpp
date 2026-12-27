@@ -300,6 +300,11 @@ private slots:
         QCOMPARE(t->findBlockByNumber(4).layout()->formats().value(0).format.foreground(), f[0].format.foreground());
         QVERIFY(!doc()->modified());
         shot("1-kod");
+        act("about");
+        QVERIFY(item("about")->isVisible() && w->property("busy").toBool());
+        shot("o-programie");
+        key(Qt::Key_Return);
+        QVERIFY(!item("about")->isVisible() && !doc()->modified());
         QTRY_VERIFY(edit()->hasActiveFocus());
         key(Qt::Key_End, Qt::ControlModifier);
         QTRY_VERIFY(edit()->parentItem()->parentItem()->property("contentY").toReal() > 100);

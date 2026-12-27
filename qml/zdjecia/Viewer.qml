@@ -58,6 +58,7 @@ Window {
         note = ""
         FileOps.undo()
     }
+    function copy() { if (Photos.path === "") return; Shell.setClipboard([Photos.path], false); tell("info", qsTr("Zdjęcie skopiowane – można je wkleić w Plikach.")) }
     function toggleInfo() { showInfo = !showInfo; Shell.setPref("info", showInfo) }
 
     Component.onCompleted: { width = width; height = height; showInfo = Shell.pref("info", "false").toString() === "true"; keys.forceActiveFocus() }
@@ -104,7 +105,7 @@ Window {
             case Qt.Key_I: win.toggleInfo(); return
             case Qt.Key_Delete: win.remove(); return
             case Qt.Key_Z: if (ctrl) win.undo(); return
-            case Qt.Key_C: if (ctrl && Photos.path !== "") { Shell.setClipboard([Photos.path], false); win.tell("info", qsTr("Zdjęcie skopiowane – można je wkleić w Plikach.")) } return
+            case Qt.Key_C: if (ctrl) win.copy(); return
             case Qt.Key_Space: win.play(!win.playing); return
             case Qt.Key_F5: win.play(true); return
             case Qt.Key_F: case Qt.Key_F11: win.setFull(!win.full); return
@@ -202,7 +203,8 @@ Window {
                 }
                 Row {
                     id: middle
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    objectName: "middle"
+                    x: Math.max(0, Math.min((parent.width - width) / 2, rest.x - width))     // w wąskim oknie obok przycisków z prawej
                     height: parent.height
                     Tool { icon: "minus"; enabled: stage.ready && stage.zoom > 0; onClicked: stage.zoomBy(0.8) }
                     Tool { width: 68; text: stage.percent + "%"; enabled: stage.ready; onClicked: stage.zoom > 0 ? stage.reset() : stage.actual() }
@@ -211,12 +213,15 @@ Window {
                     Tool { icon: "rotate-right"; enabled: stage.ready; onClicked: win.turn(1) }
                 }
                 Row {
+                    id: rest
+                    objectName: "rest"
                     anchors.right: parent.right; anchors.rightMargin: Style.s2
                     height: parent.height
                     Tool { icon: win.playing ? "pause" : "play"; enabled: Photos.count > 1; onClicked: win.play(!win.playing) }
                     Tool { icon: "fullscreen"; checked: win.full; onClicked: win.setFull(!win.full) }
                     Tool { icon: "info"; checked: win.showInfo; visible: !win.full; onClicked: win.toggleInfo() }
                     Tool { icon: "trash"; enabled: Photos.path !== "" && Photos.canDelete && !FileOps.busy; onClicked: win.remove() }
+                    Tool { id: more; objectName: "more"; icon: "more"; visible: !win.full; onClicked: menu.open() }
                 }
             }
             ListView {
@@ -256,6 +261,47 @@ Window {
                     }
                     MouseArea { anchors.fill: parent; onClicked: Photos.index = cell.index }
                 }
+            }
+        }
+
+        MouseArea {
+            id: menu
+            objectName: "menu"
+            anchors.fill: parent
+            visible: false
+            acceptedButtons: Qt.AllButtons
+            onPressed: hide()
+            onWheel: (w) => w.accepted = true
+            function hide() { visible = false; keys.forceActiveFocus() }
+            function open() {
+                const p = more.mapToItem(menu, more.width, 0)
+                list.x = Math.max(4, p.x - list.width); list.y = Math.max(4, p.y - list.height)
+                visible = true
+                list.forceActiveFocus()
+            }
+            MenuList {
+                id: list
+                objectName: "menuList"
+                items: [{ id: "copy", label: qsTr("Kopiuj zdjęcie"), icon: "copy", enabled: Photos.path !== "" }, { separator: true }, { id: "about", label: qsTr("O programie"), icon: "about" }]
+                Keys.onEscapePressed: menu.hide()
+                onTriggered: (item) => { menu.hide(); if (item.id === "copy") win.copy(); else { about.visible = true; aboutBox.forceActiveFocus() } }
+            }
+        }
+
+        Rectangle {
+            id: about
+            objectName: "about"
+            anchors.fill: parent
+            visible: false
+            color: Style.scrim
+            MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: (w) => w.accepted = true }
+            AboutDialog {
+                id: aboutBox
+                anchors.centerIn: parent
+                width: Math.min(420, parent.width - 40)
+                icon: "qrc:/icons/kafel-zdjecia.svg"; name: qsTr("Zdjęcia"); website: "https://github.com/kacper12gry/Kafel-Pliki"
+                description: qsTr("Przeglądarka zdjęć Kafla")
+                onClosed: { about.visible = false; keys.forceActiveFocus() }
             }
         }
 
