@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Name[pl]=Zdjęcia
+GenericName=Image viewer
+GenericName[pl]=Przeglądarka zdjęć
+Comment=View, rotate and sort out photos
+Comment[pl]=Oglądanie, obracanie i porządkowanie zdjęć
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/kafel-zdjecia %F
+Icon=kafel-zdjecia
+Categories=Graphics;Viewer;Photography;
+Keywords=photo;picture;image;slideshow;
+Keywords[pl]=zdjęcie;obraz;fotografia;pokaz slajdów;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/avif;image/heif;image/jxl;
+StartupWMClass=kafel-zdjecia

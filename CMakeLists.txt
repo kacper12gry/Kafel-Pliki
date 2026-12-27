@@ -89,6 +89,37 @@ qt_add_executable(kafel-pliki src/main.cpp)
 target_compile_definitions(kafel-pliki PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
 target_link_libraries(kafel-pliki PRIVATE pliki plikiplugin kafeluiplugin)
 
+# Zdjęcia: osobny program na tych samych klockach (kosz, miniatury, lista katalogu)
+qt_add_library(zdjecia STATIC)
+set_source_files_properties(qml/zdjecia/Viewer.qml PROPERTIES QT_RESOURCE_ALIAS Viewer.qml)
+set_source_files_properties(qml/zdjecia/Stage.qml PROPERTIES QT_RESOURCE_ALIAS Stage.qml)
+set_source_files_properties(qml/zdjecia/InfoPanel.qml PROPERTIES QT_RESOURCE_ALIAS InfoPanel.qml)
+qt_add_qml_module(zdjecia
+    URI KafelZdjecia
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/KafelZdjecia
+    RESOURCE_PREFIX /qt/qml
+    SOURCES
+        src/zdjecia/exif.h src/zdjecia/exif.cpp
+        src/zdjecia/photos.h src/zdjecia/photos.cpp
+        src/zdjecia/viewer.h src/zdjecia/viewer.cpp
+    QML_FILES
+        qml/zdjecia/Viewer.qml
+        qml/zdjecia/Stage.qml
+        qml/zdjecia/InfoPanel.qml
+)
+target_include_directories(zdjecia PUBLIC src/zdjecia)
+target_compile_options(zdjecia PRIVATE -Wall -Wextra)
+target_link_libraries(zdjecia PUBLIC pliki PRIVATE zdjeciaplugin kafeluiplugin)
+qt_add_executable(kafel-zdjecia src/zdjecia/main.cpp)
+target_compile_definitions(kafel-zdjecia PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
+target_link_libraries(kafel-zdjecia PRIVATE zdjecia zdjeciaplugin kafeluiplugin)
+
+install(TARGETS kafel-zdjecia RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+configure_file(data/kafel-zdjecia.desktop.in kafel-zdjecia.desktop @ONLY)
+install(FILES data/kafel-zdjecia.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-zdjecia.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
 install(TARGETS kafel-pliki RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 configure_file(data/kafel-pliki.desktop.in kafel-pliki.desktop @ONLY)
 install(FILES data/kafel-pliki.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
@@ -112,6 +143,10 @@ if(TARGET Qt6::Test)
         add_test(NAME ${t} COMMAND tst_${t})
         set_tests_properties(${t} PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
     endforeach()
+    qt_add_executable(tst_zdjecia tests/tst_zdjecia.cpp)
+    target_link_libraries(tst_zdjecia PRIVATE zdjecia zdjeciaplugin kafeluiplugin Qt6::Test)
+    add_test(NAME zdjecia COMMAND tst_zdjecia)
+    set_tests_properties(zdjecia PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
     # udawany telefon z testów Kafla (repozytorium obok, zbudowane); bez niego test się pomija
     target_compile_definitions(tst_phone PRIVATE KAFEL_FAKE_PHONE="${CMAKE_CURRENT_SOURCE_DIR}/../Kafel/build-host/tst_mtp")
 endif()

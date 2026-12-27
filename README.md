@@ -82,6 +82,24 @@ bez pobierania plików, a postęp kopiowania na telefon liczy to, co naprawdę z
 
 Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 
+## Zdjęcia
+
+`kafel-zdjecia` to drugi program z tego repozytorium: przeglądarka zdjęć na tych samych klockach (lista katalogu, kosz, miniatury).
+Kod w `src/zdjecia/` i `qml/zdjecia/`. Pokazuje zdjęcie i resztę jego katalogu w kolejności z Plików albo tylko kilka podanych plików.
+
+| Klawisz | Działanie |
+|---|---|
+| ← → , PageUp PageDown, Home End | poprzednie, następne, pierwsze, ostatnie (w powiększonym strzałki przesuwają) |
+| kółko, + −, 0, 1 | powiększenie, dopasowanie do okna, 100% |
+| R, Shift+R | obrót w prawo, w lewo; Ctrl+S zapisuje go w pliku |
+| spacja, F11 | pokaz slajdów, pełny ekran |
+| I | dane zdjęcia i aparatu |
+| Delete, Ctrl+Z | do kosza, cofnięcie |
+| Ctrl+C | kopiowanie pliku |
+
+Obrót zapisuje się tylko w plikach JPEG i tylko w nagłówku (`exif.*`): obraz nie jest kompresowany od nowa. HEIC, AVIF i zdjęcia RAW wymagają
+wtyczek `kf6-kimageformats`.
+
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków
