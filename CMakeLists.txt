@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 # Cztery programy (Pliki, Zdjęcia, Edytor, Terminal) mają jeden numer – ten sam co wersja Kafla, z którą powstały
-project(kafel-pliki VERSION 0.6.0 LANGUAGES CXX)
+project(kafel-pliki VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -311,6 +311,17 @@ private slots:
         key(Qt::Key_PageUp); QVERIFY(doc()->place(edit()->property("cursorPosition").toInt()).value("line").toInt() < 70);
     }
 
+    void textSize()                                             // powrót do domyślnej z menu i Ctrl+0, zapamiętany
+    {
+        start({});
+        for (const bool menu : { true, false }) {
+            act("bigger"); act("bigger");
+            QCOMPARE(w->property("size").toInt(), 16);
+            if (menu) act("normal"); else key(Qt::Key_0, Qt::ControlModifier);
+            QCOMPARE(w->property("size").toInt(), 14);
+            QCOMPARE(v->shell.pref("size", 0).toInt(), 14);
+        }
+    }
     void bigFile()
     {
         QByteArray b;

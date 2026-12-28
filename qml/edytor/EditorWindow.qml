@@ -20,7 +20,8 @@ Window {
     property var doc: null
     readonly property var view: { views.count; return current >= 0 ? views.itemAt(current) : null }
     property bool wrap: true
-    property int size: 14
+    readonly property int normalSize: 14
+    property int size: normalSize
     property string note: ""
     property string noteKind: "info"
     property bool sure: false                               // o niezapisane już zapytano
@@ -116,6 +117,7 @@ Window {
         case "wrap": setWrap(!wrap); break
         case "bigger": setSize(size + 1); break
         case "smaller": setSize(size - 1); break
+        case "normal": setSize(normalSize); break
         case "about": about.visible = true; aboutBox.forceActiveFocus(); break
         }
     }
@@ -132,7 +134,7 @@ Window {
     Key { sequence: "Alt+Z"; act: "wrap" }
     Key { sequences: ["Ctrl++", "Ctrl+="]; act: "bigger" }
     Key { sequence: "Ctrl+-"; act: "smaller" }
-    Shortcut { sequence: "Ctrl+0"; onActivated: win.setSize(14) }
+    Key { sequence: "Ctrl+0"; act: "normal" }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.close() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !win.busy; onActivated: win.show((win.current + 1) % Editor.count) }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !win.busy; onActivated: win.show((win.current + Editor.count - 1) % Editor.count) }
@@ -141,7 +143,7 @@ Window {
 
     Component.onCompleted: {
         width = width; height = height
-        size = Math.max(9, Math.min(36, Number(Shell.pref("size", 14)) || 14))
+        size = Math.max(9, Math.min(36, Number(Shell.pref("size", normalSize)) || normalSize))
         wrap = Shell.pref("wrap", "true").toString() === "true"
         openPaths(startPaths)
         if (!Editor.count) Editor.newText()
@@ -186,7 +188,8 @@ Window {
                     { id: "saveAs", label: qsTr("Zapisz jako…") }, { separator: true },
                     { id: "replace", label: qsTr("Zamień…") }, { id: "line", label: qsTr("Przejdź do wiersza…") }, { separator: true },
                     { id: "wrap", label: qsTr("Zawijanie wierszy"), checked: win.wrap },
-                    { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") }, { separator: true },
+                    { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") },
+                    { id: "normal", label: qsTr("Domyślna wielkość tekstu"), enabled: win.size !== win.normalSize }, { separator: true },
                     { id: "about", label: qsTr("O programie") }], win.act)
             }
         }

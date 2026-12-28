@@ -1,7 +1,11 @@
 # Kafel Pliki
 
-Programy pulpitu [Kafel](https://github.com/kacper12gry/Kafel). C++ i Qt Quick, bez KIO, gio i Qt Quick Controls;
-wygląd i kontrolki to `Kafel.Ui` – ten sam moduł, z którego składają się Ustawienia i powłoka.
+Cztery programy pulpitu [Kafel](https://github.com/kacper12gry/Kafel), napisane w C++ i Qt Quick. Interfejs jest po polsku i angielsku.
+
+*File manager, photo viewer, text editor and terminal for the [Kafel](https://github.com/kacper12gry/Kafel) desktop, written in C++ and
+Qt Quick. The user interface is in Polish and English. Early version: keep backups of important files.*
+
+![Pliki, Zdjęcia, Edytor tekstu i Terminal na pulpicie Kafla](https://raw.githubusercontent.com/kacper12gry/Kafel/main/docs/zrzuty/programy.png)
 
 | Program | Polecenie | Co robi |
 |---|---|---|
@@ -10,18 +14,27 @@ wygląd i kontrolki to `Kafel.Ui` – ten sam moduł, z którego składają się
 | [Edytor tekstu](#edytor-tekstu) | `kafel-edytor` | teksty i kod, w kartach |
 | [Terminal](#terminal) | `kafel-terminal` | wiersz poleceń, w kartach |
 
-Są w jednym repozytorium, bo Zdjęcia i Edytor korzystają z kodu Plików. Mają wspólny numer wersji (`project(… VERSION …)` w `CMakeLists.txt`),
-taki jak wersja Kafla, z którą powstały. Widać go w oknie „O programie” (menu ⋯ albo menu widoku w Plikach) i po `--version`.
+> **Stan: wczesna wersja (0.7).** Programy zmieniają prawdziwe pliki, więc miej kopię tych ważnych.
 
-## Budowanie
+Wersję widać w oknie „O programie” (menu ⋯, w Plikach menu widoku) i po `--version`. Numer jest wspólny i taki sam jak wersja Kafla, z którą powstały.
 
-`Kafel.Ui` pochodzi z repozytorium Kafel-Ui: z katalogu obok (`../Kafel-Ui`, inny: `-DKAFEL_UI_DIR=…`), a gdy go nie ma, CMake
-pobiera je z GitHuba.
+## Instalacja
+
+Fedora:
 
 ```bash
+sudo dnf install git cmake gcc-c++ pkgconf qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
+    wayland-devel wayland-protocols-devel
+git clone https://github.com/kacper12gry/Kafel-Ui.git      # wspólny wygląd, obok tego repozytorium
+git clone https://github.com/kacper12gry/Kafel-Pliki.git
+cd Kafel-Pliki
 scripts/build.sh                                # build-host/ + testy
 sudo cmake --install build-host                 # cztery programy w /usr/local/bin i wpisy w menu
 ```
+
+Wymagane jest Qt 6.5 lub nowsze. Bez Kafel-Ui w katalogu obok CMake pobierze je z GitHuba (inne miejsce: `-DKAFEL_UI_DIR=…`).
+
+Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 
 ## Pliki
 
@@ -111,47 +124,11 @@ Karty, numery wierszy, kolorowanie kodu, szukanie i zamiana. Pliki do 8 MB.
 | Ctrl+F, Ctrl+H, F3, Shift+F3 | szukaj, zamień, następne, poprzednie |
 | Ctrl+G | przejdź do wiersza |
 | Tab, Shift+Tab | wcięcie (także zaznaczonych wierszy), takie jak w reszcie pliku |
-| Alt+Z, Ctrl+plus, Ctrl+minus, Ctrl+0 | zawijanie, wielkość tekstu |
+| Alt+Z, Ctrl+plus, Ctrl+minus, Ctrl+0 | zawijanie, wielkość tekstu, powrót do domyślnej (także w menu ⋯) |
 
 - Kodowanie (UTF-8, UTF-16, Windows-1250, ISO-8859-2), BOM i końce wierszy zostają takie, jakie były. Zmienia się je na pasku stanu.
 - Plik zmieniony przez inny program wczytuje się sam, a przy niezapisanych zmianach edytor pyta, zanim cokolwiek nadpisze.
 - Niezapisane zmiany trafiają co 2 s do `~/.local/state/kafel/edytor/` (tylko dla właściciela). Po awarii następne uruchomienie je otwiera.
-
-## Kod
-
-| Plik | Co robi |
-|---|---|
-| `src/fileops.*` | kopiowanie, przenoszenie, kosz, usuwanie, archiwa, cofanie – w osobnym wątku; zasady bezpieczeństwa danych na początku nagłówka |
-| `src/taskbarprogress.*` | postęp kopiowania na ikonie paska zadań (sygnał `com.canonical.Unity.LauncherEntry`: Kafel, Plasma) |
-| `src/foldermodel.*` | zawartość katalogu, odświeżanie (inotify), sortowanie, filtr, szukanie, zaznaczenie |
-| `src/apps.*` | programy i domyślne programy (`.desktop`, `mimeapps.list`), uruchamianie |
-| `src/places.*` | panel boczny, dyski (`/proc/self/mountinfo`), ulubione, okruszki ścieżki |
-| `src/shell.*` | schowek, teksty, właściwości |
-| `src/folderlook.*` | kolor i symbol katalogu wybrane przez użytkownika (atrybut `user.kafel.folder` samego katalogu) |
-| `Button.tip`, `Accessible.*` w `qml/` | podpowiedzi i nazwy dla czytnika ekranu; sprawdza je `scripts/test-accessibility.sh` w Kaflu |
-| `src/thumbs.*` | miniatury obrazów, filmów (ffmpeg) i PDF (pdftoppm) ze wspólną pamięcią `~/.cache/thumbnails` |
-| `qml/` | okno; `Pane.qml` – panel z historią i kartami (są dwa, `win.pane` to aktywny), `FileView.qml` – mysz, dotyk i klawiatura |
-
-Wspólne komponenty, ikony i odczyt wyglądu dopisuje się w Kafel-Ui, nie tutaj. Komentarze i napisy w kodzie po polsku;
-angielskie tłumaczenie w `i18n/en.json` (zasady: README w Kafel-Ui, braków pilnuje test `i18n`). Język jak w Kaflu: Ustawienia → Język i region.
-
-Nośniki i partycje dysków wbudowanych (montowanie, hasło, wysuwanie) obsługuje `Disks` z Kafel-Ui, wspólne z zasobnikiem Kafla. Telefony i aparaty
-montuje program `kafel-mtp` z Kafla; bez niego nie ma ich na liście. Miniatury zdjęć i filmów daje sam telefon,
-bez pobierania plików, a postęp kopiowania na telefon liczy to, co naprawdę zostało wysłane. Formatowanie i zmiany partycji otwierają Zarządzanie partycjami KDE.
-
-Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
-
-## Testy
-
-`ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków
-(`KAFEL_PLIKI_MOUNTINFO`), żeby nie ruszyć prawdziwych koszy. `tst_ui` obsługuje prawdziwe okno
-myszą, klawiaturą i dotykiem (`KAFEL_PLIKI_SHOTS=/katalog` zapisuje zrzuty), `tst_diskui` – panel nośników na atrapie UDisks2. `scripts/test-drag.sh` – przeciąganie w Kaflu
-na wirtualnym ekranie (kontener; wymaga kodu Kafla w `../Kafel`). `tst_chooser` – okno wyboru plików; `scripts/test-portal.sh` – to samo
-przez prawdziwy xdg-desktop-portal i w prawdziwym Kaflu.
-
-## Czego jeszcze nie ma
-
-W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).
 
 ## Terminal
 
@@ -177,6 +154,14 @@ W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).
 - Nie ma: dzielenia karty na części, obrazów (sixel), wspólnego schowka przez SSH (OSC 52), wyboru czcionki i kolorów (bierze stałą czcionkę
   systemu i styl Kafla), czytania treści przez czytnik ekranu.
 
-Budowa (`src/terminal/`): `screen.*` – sekwencje sterujące, siatka znaków, historia; `ptyprocess.*` – program na pseudoterminalu; `painter.*` –
-rysowanie (ramki i bloki własne, stykają się bez przerw); `terminal.*` – klawisze, mysz, zaznaczenie. Test `tst_terminal` porównuje też losowe
-sekwencje z `tmux`, jeśli jest (inne losowanie: `KAFEL_SEED=7`).
+## Czego jeszcze nie ma
+
+W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).
+
+## Dla programistów
+
+Budowa kodu i testy: [`docs/ROZWOJ.md`](docs/ROZWOJ.md). Wspólne komponenty i tłumaczenia: [Kafel-Ui](https://github.com/kacper12gry/Kafel-Ui).
+
+## Licencja
+
+GNU GPL w wersji 3 lub (według Twojego wyboru) dowolnej późniejszej (`GPL-3.0-or-later`) – pełny tekst w pliku [`LICENSE`](LICENSE).
