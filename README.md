@@ -164,11 +164,12 @@ W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).
 | dwuklik, trzy kliknięcia, Shift+klik | słowo, cały wiersz, dociągnięcie zaznaczenia |
 | Ctrl+Shift+F, Enter / Shift+Enter | szukaj w historii, starsze / nowsze |
 | Shift+PgUp / PgDn / Home / End, kółko | przewijanie (10 000 wierszy) |
-| Ctrl+plus / minus / 0, Ctrl+kółko | wielkość tekstu |
+| Ctrl+plus / minus, Ctrl+kółko, Ctrl+0 | wielkość tekstu, powrót do domyślnej (także w menu ⋯) |
 | Ctrl+klik | otwórz adres; dokąd prowadzi, widać na dole okna |
 | Ctrl+Shift+K | wyczyść historię |
 | Shift+mysz | zaznaczanie, gdy mysz przejął program (vim, htop) |
 
+- Który terminal otwierają Pliki i Kafel, wybiera się w Ustawieniach Kafla → Domyślne aplikacje → Terminal.
 - Po zmianie szerokości okna długie wiersze zawijają się na nowo.
 - Tekst, który zlałby się z tłem, dostaje jaśniejszy albo ciemniejszy kolor (poza kolorami podanymi przez program wprost).
 - Pytania: przed zamknięciem, gdy coś jeszcze działa, i przed wklejeniem kilku wierszy, które powłoka wykonałaby od razu. Z wklejanego tekstu

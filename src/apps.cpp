@@ -1,5 +1,6 @@
 #include "apps.h"
 #include "translator.h"
+#include "terminals.h"
 
 #include <QCollator>
 #include <QCoreApplication>
@@ -278,22 +279,13 @@ static bool detached(const QString &program, const QStringList &args, const QStr
     return p.startDetached();
 }
 
-static QStringList terminal()                                  // program i przełącznik poprzedzający polecenie
-{
-    for (const auto &[name, flag] : { std::pair { "kafel-terminal", "-e" }, { "konsole", "-e" }, { "ptyxis", "--" }, { "gnome-terminal", "--" }, { "kitty", "" },
-                                      { "alacritty", "-e" }, { "foot", "" }, { "xfce4-terminal", "-x" }, { "xterm", "-e" } })
-        if (!QStandardPaths::findExecutable(QLatin1String(name)).isEmpty()) return { QLatin1String(name), QLatin1String(flag) };
-    return {};
-}
-
 QString Apps::run(const App &app, const QStringList &paths)
 {
     for (Command c : commands(app, paths)) {
         if (app.terminal) {
-            QStringList t = terminal();
+            QStringList t = Terminals::runPrefix();
             if (t.isEmpty()) return tl("„%1” potrzebuje terminala, a żadnego nie znalazłem.").arg(app.name);
             const QString prog = t.takeFirst();
-            t.removeAll(QString());
             c = { prog, t + QStringList { c.program } + c.args };
         }
         if (!detached(c.program, c.args, app.dir)) return tl("Nie udało się uruchomić programu „%1”.").arg(app.name);
@@ -352,13 +344,9 @@ QStringList Apps::open(const QStringList &paths)
 
 QString Apps::openTerminal(const QString &dir)
 {
-    const QStringList t = terminal();
+    const QStringList t = Terminals::openCommand(dir);
     if (t.isEmpty()) return tl("Nie znalazłem żadnego terminala.");
-    QStringList args;                                           // niektóre mają jeden wspólny proces – katalog trzeba podać
-    if (t.at(0) == QLatin1String("konsole") || t.at(0) == QLatin1String("kafel-terminal")) args << QStringLiteral("--workdir") << dir;
-    else if (t.at(0) == QLatin1String("gnome-terminal") || t.at(0) == QLatin1String("ptyxis"))
-        args << QStringLiteral("--working-directory=") + dir;
-    return detached(t.at(0), args, dir) ? QString() : tl("Nie udało się uruchomić terminala.");
+    return detached(t.at(0), t.mid(1), dir) ? QString() : tl("Nie udało się uruchomić terminala.");
 }
 
 void Apps::run(const QString &command) { QStringList a = QProcess::splitCommand(command); if (!a.isEmpty()) { const QString p = a.takeFirst(); detached(p, a, {}); } }

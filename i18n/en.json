@@ -377,5 +377,6 @@
  "Kopiuj adres": "Copy address",
  "Terminal": "Terminal",
  "Terminal Kafla": "Kafel terminal",
- "Użycie: kafel-terminal [--workdir KATALOG] [-e POLECENIE ARGUMENTY…]": "Usage: kafel-terminal [--workdir DIRECTORY] [-e COMMAND ARGUMENTS…]"
+ "Użycie: kafel-terminal [--workdir KATALOG] [-e POLECENIE ARGUMENTY…]": "Usage: kafel-terminal [--workdir DIRECTORY] [-e COMMAND ARGUMENTS…]",
+ "Domyślna wielkość tekstu": "Default text size"
 }

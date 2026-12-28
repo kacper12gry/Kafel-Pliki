@@ -18,7 +18,8 @@ Window {
     property string startDir
     property int current: -1
     property int serial: 0
-    property int size: 14
+    readonly property int normalSize: 14
+    property int size: normalSize
     property bool sure: false                               // o działające programy już zapytano
     readonly property var tab: { views.count; return current >= 0 ? views.itemAt(current) : null }
     readonly property Terminal term: tab ? tab.term : null
@@ -81,6 +82,7 @@ Window {
         case "clear": term.clearHistory(); break
         case "bigger": setSize(size + 1); break
         case "smaller": setSize(size - 1); break
+        case "normal": setSize(normalSize); break
         case "about": about.visible = true; aboutBox.forceActiveFocus(); break
         default: if (id.startsWith("url:")) Qt.openUrlExternally(id.substring(4)); else if (id.startsWith("copy:")) Shell.copyText(id.substring(5))
         }
@@ -97,7 +99,7 @@ Window {
     Key { sequence: "Ctrl+Shift+K"; act: "clear" }
     Key { sequences: ["Ctrl++", "Ctrl+=", "Ctrl+Shift+="]; act: "bigger" }
     Key { sequence: "Ctrl+-"; act: "smaller" }
-    Shortcut { sequence: "Ctrl+0"; enabled: !win.busy; onActivated: win.setSize(14) }
+    Key { sequence: "Ctrl+0"; act: "normal" }
     Shortcut { sequence: "Ctrl+Shift+Q"; onActivated: win.close() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !win.busy && model.count > 1; onActivated: win.show((win.current + 1) % model.count) }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !win.busy && model.count > 1; onActivated: win.show((win.current + model.count - 1) % model.count) }
@@ -108,7 +110,7 @@ Window {
 
     Component.onCompleted: {
         width = width; height = height
-        size = Math.max(7, Math.min(40, Number(Shell.pref("size", 14)) || 14))
+        size = Math.max(7, Math.min(40, Number(Shell.pref("size", normalSize)) || normalSize))
         add(startCommand, startDir)
     }
 
@@ -152,7 +154,8 @@ Window {
             kind: "subtle"; icon: "more"; tip: qsTr("Więcej"); activeFocusOnTab: false
             onClicked: menu.openAt(mapToItem(null, 0, height), [
                 { id: "tab", label: qsTr("Nowa karta") }, { id: "find", label: qsTr("Szukaj…") }, { id: "clear", label: qsTr("Wyczyść historię") }, { separator: true },
-                { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") }, { separator: true }, { id: "about", label: qsTr("O programie") }], win.act)
+                { id: "bigger", label: qsTr("Większy tekst") }, { id: "smaller", label: qsTr("Mniejszy tekst") },
+                { id: "normal", label: qsTr("Domyślna wielkość tekstu"), enabled: win.size !== win.normalSize }, { separator: true }, { id: "about", label: qsTr("O programie") }], win.act)
         }
     }
 

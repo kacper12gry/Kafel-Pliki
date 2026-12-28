@@ -388,7 +388,11 @@ private slots:
         QTest::keyClick(w, Qt::Key_Equal, Qt::ControlModifier);
         QCOMPARE(term()->fontSize(), size + 1);
         QVERIFY(term()->cols() <= cols);
-        act("smaller");
+        act("bigger");
+        shot("wielkosc");
+        act("normal");                                          // powrót jednym kliknięciem, zapamiętany
+        QCOMPARE(term()->fontSize(), 14);
+        QCOMPARE(v->shell.pref("size", 0).toInt(), 14);
     }
     void failing()
     {
