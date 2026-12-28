@@ -26,6 +26,10 @@ Budowa (`src/terminal/`): `screen.*` – sekwencje sterujące, siatka znaków, h
 rysowanie (ramki i bloki własne, stykają się bez przerw); `terminal.*` – klawisze, mysz, zaznaczenie. Test `tst_terminal` porównuje też losowe
 sekwencje z `tmux`, jeśli jest (inne losowanie: `KAFEL_SEED=7`).
 
+## Budowanie
+
+`scripts/build.sh` buduje do `build-host/` i puszcza testy. Kafel-Ui bierze z katalogu obok, inne miejsce: `-DKAFEL_UI_DIR=…`; gdy go nie ma, CMake pobiera je z GitHuba.
+
 ## Testy
 
 `ctest --test-dir build-host` – wyłącznie w tymczasowym katalogu domowym (`tests/home.h`), z podstawioną listą dysków

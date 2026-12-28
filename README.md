@@ -20,19 +20,17 @@ Wersję widać w oknie „O programie” (menu ⋯, w Plikach menu widoku) i po 
 
 ## Instalacja
 
-Fedora:
+[Instalator Kafla](https://github.com/kacper12gry/Kafel#instalacja) instaluje te programy razem z pulpitem. Same, na innym pulpicie:
 
 ```bash
-sudo dnf install git cmake gcc-c++ pkgconf qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
-    wayland-devel wayland-protocols-devel
-git clone https://github.com/kacper12gry/Kafel-Ui.git      # wspólny wygląd, obok tego repozytorium
+mkdir -p ~/kafel && cd ~/kafel          # obok znajdzie się tu jeszcze Kafel-Ui
 git clone https://github.com/kacper12gry/Kafel-Pliki.git
 cd Kafel-Pliki
-scripts/build.sh                                # build-host/ + testy
-sudo cmake --install build-host                 # cztery programy w /usr/local/bin i wpisy w menu
+scripts/install.sh                      # pakiety, Kafel-Ui, budowanie, instalacja do /usr/local; bez sudo – samo poprosi o hasło
 ```
 
-Wymagane jest Qt 6.5 lub nowsze. Bez Kafel-Ui w katalogu obok CMake pobierze je z GitHuba (inne miejsce: `-DKAFEL_UI_DIR=…`).
+Aktualizacja: `scripts/install.sh --update`. Usunięcie: `scripts/uninstall.sh`. Zależności instaluje na Fedorze, Arch, openSUSE, Debianie i Ubuntu;
+gdzie indziej zainstaluj je samodzielnie i dodaj `--no-deps`. Wymagane jest Qt 6.5 lub nowsze.
 
 Programy opcjonalne: `ffmpeg`, `pdftoppm` (poppler-utils), `7z`, `zip`, `unzip`, `zstd`, `unrar`. Bez nich nie ma danej miniatury albo formatu.
 

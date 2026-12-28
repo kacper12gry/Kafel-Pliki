@@ -5,6 +5,7 @@ project(kafel-pliki VERSION 0.7.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(GNUInstallDirs)
+set(QT_NO_PRIVATE_MODULE_WARNING ON)      # używanie prywatnych nagłówków Qt jest zamierzone
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -24,6 +25,7 @@ endif()
 # Wszystko poza main() w bibliotece – ten sam kod uruchamiają testy
 qt_add_library(pliki STATIC)
 qt_add_qml_module(pliki
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/qml/KafelPliki
     URI KafelPliki
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
