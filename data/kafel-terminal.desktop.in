@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[pl]=Terminal
+GenericName=Terminal
+GenericName[pl]=Terminal
+Comment=Use the command line
+Comment[pl]=Praca w wierszu poleceń
+TryExec=@CMAKE_INSTALL_FULL_BINDIR@/kafel-terminal
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/kafel-terminal
+Icon=kafel-terminal
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;console;
+Keywords[pl]=powłoka;konsola;polecenia;wiersz poleceń;
+StartupWMClass=kafel-terminal
+X-TerminalArgExec=-e
+X-TerminalArgDir=--workdir=

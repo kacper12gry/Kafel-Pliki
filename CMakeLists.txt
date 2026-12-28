@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-# Trzy programy (Pliki, Zdjęcia, Edytor) mają jeden numer – ten sam co wersja Kafla, z którą powstały
+# Cztery programy (Pliki, Zdjęcia, Edytor, Terminal) mają jeden numer – ten sam co wersja Kafla, z którą powstały
 project(kafel-pliki VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -60,7 +60,7 @@ qt_add_qml_module(pliki
 # tłumaczenia (Kafel-Ui: src/translator.h, scripts/i18n.py)
 qt_add_resources(pliki pliki_i18n PREFIX /i18n/kafel-pliki BASE i18n FILES i18n/en.json i18n/pl.json)
 # ikony programów dla okna „O programie” (także bez instalacji)
-qt_add_resources(pliki pliki_icons PREFIX /icons BASE data FILES data/kafel-pliki.svg data/kafel-zdjecia.svg data/kafel-edytor.svg)
+qt_add_resources(pliki pliki_icons PREFIX /icons BASE data FILES data/kafel-pliki.svg data/kafel-zdjecia.svg data/kafel-edytor.svg data/kafel-terminal.svg)
 target_include_directories(pliki PUBLIC src)
 target_compile_options(pliki PRIVATE -Wall -Wextra)
 target_link_libraries(pliki PUBLIC kafelui kafeldisks Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick PRIVATE plikiplugin kafeluiplugin)
@@ -148,6 +148,39 @@ qt_add_executable(kafel-edytor src/edytor/main.cpp)
 target_compile_definitions(kafel-edytor PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
 target_link_libraries(kafel-edytor PRIVATE edytor edytorplugin kafeluiplugin)
 
+# Terminal: własny ekran (sekwencje xterm), własne rysowanie; z biblioteki C tylko forkpty()
+qt_add_library(terminal STATIC)
+set_source_files_properties(qml/terminal/TerminalWindow.qml PROPERTIES QT_RESOURCE_ALIAS TerminalWindow.qml)
+set_source_files_properties(qml/terminal/TerminalTab.qml PROPERTIES QT_RESOURCE_ALIAS TerminalTab.qml)
+set_source_files_properties(qml/terminal/FindBar.qml PROPERTIES QT_RESOURCE_ALIAS FindBar.qml)
+qt_add_qml_module(terminal
+    URI KafelTerminal
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/KafelTerminal
+    RESOURCE_PREFIX /qt/qml
+    SOURCES
+        src/terminal/screen.h src/terminal/screen.cpp
+        src/terminal/ptyprocess.h src/terminal/ptyprocess.cpp
+        src/terminal/painter.h src/terminal/painter.cpp
+        src/terminal/terminal.h src/terminal/terminal.cpp
+        src/terminal/terminalapp.h src/terminal/terminalapp.cpp
+    QML_FILES
+        qml/terminal/TerminalWindow.qml
+        qml/terminal/TerminalTab.qml
+        qml/terminal/FindBar.qml
+)
+target_include_directories(terminal PUBLIC src/terminal)
+target_compile_options(terminal PRIVATE -Wall -Wextra)
+target_link_libraries(terminal PUBLIC pliki util PRIVATE terminalplugin kafeluiplugin)
+qt_add_executable(kafel-terminal src/terminal/main.cpp)
+target_compile_definitions(kafel-terminal PRIVATE PLIKI_VERSION="${PROJECT_VERSION}")
+target_link_libraries(kafel-terminal PRIVATE terminal terminalplugin kafeluiplugin)
+
+install(TARGETS kafel-terminal RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+configure_file(data/kafel-terminal.desktop.in kafel-terminal.desktop @ONLY)
+install(FILES data/kafel-terminal.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kafel-terminal.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
 install(TARGETS kafel-edytor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 configure_file(data/kafel-edytor.desktop.in kafel-edytor.desktop @ONLY)
 install(FILES data/kafel-edytor.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
@@ -189,6 +222,10 @@ if(TARGET Qt6::Test)
     target_link_libraries(tst_edytor PRIVATE edytor edytorplugin kafeluiplugin Qt6::Test)
     add_test(NAME edytor COMMAND tst_edytor)
     set_tests_properties(edytor PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
+    qt_add_executable(tst_terminal tests/tst_terminal.cpp)
+    target_link_libraries(tst_terminal PRIVATE terminal terminalplugin kafeluiplugin Qt6::Test)
+    add_test(NAME terminal COMMAND tst_terminal)
+    set_tests_properties(terminal PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LC_ALL=pl_PL.UTF-8")
     # udawany telefon z testów Kafla (repozytorium obok, zbudowane); bez niego test się pomija
     target_compile_definitions(tst_phone PRIVATE KAFEL_FAKE_PHONE="${CMAKE_CURRENT_SOURCE_DIR}/../Kafel/build-host/tst_mtp")
 endif()

@@ -8,6 +8,7 @@ wygląd i kontrolki to `Kafel.Ui` – ten sam moduł, z którego składają się
 | [Pliki](#pliki) | `kafel-pliki` | menedżer plików, okno wyboru plików dla innych programów, ikony na pulpicie |
 | [Zdjęcia](#zdjęcia) | `kafel-zdjecia` | przeglądarka zdjęć |
 | [Edytor tekstu](#edytor-tekstu) | `kafel-edytor` | teksty i kod, w kartach |
+| [Terminal](#terminal) | `kafel-terminal` | wiersz poleceń, w kartach |
 
 Są w jednym repozytorium, bo Zdjęcia i Edytor korzystają z kodu Plików. Mają wspólny numer wersji (`project(… VERSION …)` w `CMakeLists.txt`),
 taki jak wersja Kafla, z którą powstały. Widać go w oknie „O programie” (menu ⋯ albo menu widoku w Plikach) i po `--version`.
@@ -19,7 +20,7 @@ pobiera je z GitHuba.
 
 ```bash
 scripts/build.sh                                # build-host/ + testy
-sudo cmake --install build-host                 # trzy programy w /usr/local/bin i wpisy w menu
+sudo cmake --install build-host                 # cztery programy w /usr/local/bin i wpisy w menu
 ```
 
 ## Pliki
@@ -151,3 +152,30 @@ przez prawdziwy xdg-desktop-portal i w prawdziwym Kaflu.
 ## Czego jeszcze nie ma
 
 W Plikach: wyszukiwania komputerów w sieci (adres serwera trzeba znać).
+
+## Terminal
+
+`kafel-terminal [--workdir KATALOG] [-e POLECENIE ARGUMENTY…]`. Zgłasza się programom jako `xterm-256color` z pełnymi kolorami.
+
+| | |
+|---|---|
+| Ctrl+Shift+T / W, Ctrl+Tab, Ctrl+PgUp / PgDn | nowa karta (w tym samym katalogu), zamknij, następna, poprzednia |
+| Ctrl+Shift+C / V, Shift+Insert, środkowy przycisk | kopiuj, wklej, wklej zaznaczone |
+| dwuklik, trzy kliknięcia, Shift+klik | słowo, cały wiersz, dociągnięcie zaznaczenia |
+| Ctrl+Shift+F, Enter / Shift+Enter | szukaj w historii, starsze / nowsze |
+| Shift+PgUp / PgDn / Home / End, kółko | przewijanie (10 000 wierszy) |
+| Ctrl+plus / minus / 0, Ctrl+kółko | wielkość tekstu |
+| Ctrl+klik | otwórz adres; dokąd prowadzi, widać na dole okna |
+| Ctrl+Shift+K | wyczyść historię |
+| Shift+mysz | zaznaczanie, gdy mysz przejął program (vim, htop) |
+
+- Po zmianie szerokości okna długie wiersze zawijają się na nowo.
+- Tekst, który zlałby się z tłem, dostaje jaśniejszy albo ciemniejszy kolor (poza kolorami podanymi przez program wprost).
+- Pytania: przed zamknięciem, gdy coś jeszcze działa, i przed wklejeniem kilku wierszy, które powłoka wykonałaby od razu. Z wklejanego tekstu
+  znikają znaki sterujące. Program nie odczyta schowka ani tytułu okna.
+- Nie ma: dzielenia karty na części, obrazów (sixel), wspólnego schowka przez SSH (OSC 52), wyboru czcionki i kolorów (bierze stałą czcionkę
+  systemu i styl Kafla), czytania treści przez czytnik ekranu.
+
+Budowa (`src/terminal/`): `screen.*` – sekwencje sterujące, siatka znaków, historia; `ptyprocess.*` – program na pseudoterminalu; `painter.*` –
+rysowanie (ramki i bloki własne, stykają się bez przerw); `terminal.*` – klawisze, mysz, zaznaczenie. Test `tst_terminal` porównuje też losowe
+sekwencje z `tmux`, jeśli jest (inne losowanie: `KAFEL_SEED=7`).

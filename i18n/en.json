@@ -360,5 +360,22 @@
  "Uruchom": "Run",
  "Skrót „%1” nie należy do zainstalowanych programów. Uruchomi polecenie: %2": "The shortcut “%1” does not belong to an installed program. It will run the command: %2",
  "Sortuj według": "Sort by",
- "Otwórz w Plikach": "Open in Files"
+ "Otwórz w Plikach": "Open in Files",
+ "Nie udało się uruchomić „%1”: %2": "Could not start “%1”: %2",
+ "powłoka": "shell",
+ "Program zakończył się z kodem %1.": "The program ended with code %1.",
+ "Zamknąć kartę?": "Close this tab?",
+ "Nadal działa w niej „%1”. Zamknięcie go przerwie.": "“%1” is still running in it. Closing will interrupt it.",
+ "Zamknąć terminal?": "Close the terminal?",
+ "Nadal działa: %1. Zamknięcie okna to przerwie.": "Still running: %1. Closing the window will interrupt it.",
+ "Wkleić kilka wierszy?": "Paste several lines?",
+ "Terminal może uruchomić każdy wiersz od razu jako polecenie (wierszy: %1):": "The terminal may run each line as a command right away (lines: %1):",
+ "Nowa karta (Ctrl+Shift+T)": "New tab (Ctrl+Shift+T)",
+ "Szukaj…": "Find…",
+ "Wyczyść historię": "Clear history",
+ "Otwórz adres": "Open address",
+ "Kopiuj adres": "Copy address",
+ "Terminal": "Terminal",
+ "Terminal Kafla": "Kafel terminal",
+ "Użycie: kafel-terminal [--workdir KATALOG] [-e POLECENIE ARGUMENTY…]": "Usage: kafel-terminal [--workdir DIRECTORY] [-e COMMAND ARGUMENTS…]"
 }

@@ -280,7 +280,7 @@ static bool detached(const QString &program, const QStringList &args, const QStr
 
 static QStringList terminal()                                  // program i przełącznik poprzedzający polecenie
 {
-    for (const auto &[name, flag] : { std::pair { "konsole", "-e" }, { "ptyxis", "--" }, { "gnome-terminal", "--" }, { "kitty", "" },
+    for (const auto &[name, flag] : { std::pair { "kafel-terminal", "-e" }, { "konsole", "-e" }, { "ptyxis", "--" }, { "gnome-terminal", "--" }, { "kitty", "" },
                                       { "alacritty", "-e" }, { "foot", "" }, { "xfce4-terminal", "-x" }, { "xterm", "-e" } })
         if (!QStandardPaths::findExecutable(QLatin1String(name)).isEmpty()) return { QLatin1String(name), QLatin1String(flag) };
     return {};
@@ -354,8 +354,8 @@ QString Apps::openTerminal(const QString &dir)
 {
     const QStringList t = terminal();
     if (t.isEmpty()) return tl("Nie znalazłem żadnego terminala.");
-    QStringList args;                                           // te dwa mają jeden wspólny proces – katalog trzeba podać
-    if (t.at(0) == QLatin1String("konsole")) args << QStringLiteral("--workdir") << dir;
+    QStringList args;                                           // niektóre mają jeden wspólny proces – katalog trzeba podać
+    if (t.at(0) == QLatin1String("konsole") || t.at(0) == QLatin1String("kafel-terminal")) args << QStringLiteral("--workdir") << dir;
     else if (t.at(0) == QLatin1String("gnome-terminal") || t.at(0) == QLatin1String("ptyxis"))
         args << QStringLiteral("--working-directory=") + dir;
     return detached(t.at(0), args, dir) ? QString() : tl("Nie udało się uruchomić terminala.");
